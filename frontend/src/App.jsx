@@ -1,573 +1,770 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
   Shield,
   Activity,
-  Radio,
-  Server,
-  LayoutDashboard,
-  GitGraph,
-  ShieldCheck,
-  ListFilter,
+  LayoutGrid,
+  GitFork,
+  Sparkles,
+  List,
   Play,
   Upload,
-  Zap,
-  Globe,
-  AlertTriangle,
-  Target,
-  AlertOctagon,
+  AlertCircle,
   RotateCcw,
+  History,
+  FlaskConical,
+  CheckCircle2,
+  AlertTriangle,
 } from 'lucide-react';
-import { checkBackendHealth, scanProject, uploadAndScan } from './services/api';
+import {
+  checkBackendHealth,
+  listProjects,
+  uploadProject,
+  createScan,
+  listScans,
+  getScan,
+  pollScanUntilTerminal,
+  triggerAiAnalysis,
+  getAiAnalysis,
+  pollAiAnalysisUntilTerminal,
+  getBackendProtocol,
+} from './services/api';
+import {
+  DEV_FIXTURE_SCENARIOS,
+  getDevFixtureBundle,
+} from './services/devFixtures';
+import { enrichAttackPaths } from './services/scanUtils';
 import { AttackGraphCanvas } from './components/AttackGraphCanvas';
 import { AttackStoryFlow } from './components/AttackStoryFlow';
 import { AttackPathsPanel } from './components/AttackPathsPanel';
 import { ChokepointPanel } from './components/ChokepointPanel';
-import { CodePatchView } from './components/CodePatchView';
+import { AiInsightsView } from './components/AiInsightsView';
 import { FindingsTableView } from './components/FindingsTableView';
 import { NodeDetailsDrawer } from './components/NodeDetailsDrawer';
+import { ScanHistoryDrawer } from './components/ScanHistoryDrawer';
+import { CoverageDiagnosticsBanner } from './components/CoverageDiagnosticsBanner';
 
 export function App() {
-  const [activeTab, setActiveTab] = useState('story'); // 'story', 'graph', 'patch', 'table'
+  const [activeTab, setActiveTab] = useState('story');
+  const [isDevMockMode, setIsDevMockMode] = useState(false);
+  const [devScenarioId, setDevScenarioId] = useState('fixture-mixed');
+
+  const [projects, setProjects] = useState([]);
+  const [selectedProjectId, setSelectedProjectId] = useState('');
+  const [scanHistory, setScanHistory] = useState([]);
   const [scanData, setScanData] = useState(null);
+  const [scanStatusText, setScanStatusText] = useState('');
   const [scanError, setScanError] = useState(null);
+  const [isScanning, setIsScanning] = useState(false);
+
+  const [aiOutput, setAiOutput] = useState(null);
+  const [isGeneratingAi, setIsGeneratingAi] = useState(false);
+  const [aiRequestError, setAiRequestError] = useState(null);
+
   const [activePathId, setActivePathId] = useState(null);
   const [selectedNode, setSelectedNode] = useState(null);
-  const [isScanning, setIsScanning] = useState(false);
   const [backendOnline, setBackendOnline] = useState(false);
-  const [activeTarget, setActiveTarget] = useState('test-project');
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [isRefreshingHistory, setIsRefreshingHistory] = useState(false);
+
   const fileInputRef = useRef(null);
+  const scanAbortRef = useRef(null);
+  const aiAbortRef = useRef(null);
 
-  const executeScan = useCallback(async (target) => {
-    setIsScanning(true);
-    setScanError(null);
+  const cancelActivePolling = useCallback(() => {
+    scanAbortRef.current?.abort();
+    aiAbortRef.current?.abort();
+  }, []);
 
+  const applyCompletedScan = useCallback((scan) => {
+    setScanData(scan);
+    setSelectedNode(null);
+    const paths = scan?.graph?.attackPaths || [];
+    setActivePathId(paths.length > 0 ? paths[0].id : null);
+  }, []);
+
+  const loadAiForScan = useCallback(async (scanId, signal) => {
+    setAiRequestError(null);
     try {
-      const isOnline = await checkBackendHealth();
-      setBackendOnline(isOnline);
-
-      let projectPath = '../analyzer/test-project';
-      let projectName = 'Express AST Test Suite';
-
-      if (target === 'demo-vuln-app') {
-        // Pointing directly to backend/demo-vuln-app
-        projectPath = 'demo-vuln-app';
-        projectName = 'Demo Vulnerable App';
-      } else if (target === 'pipeline-safe') {
-        // Safe clean project
-        projectPath = '../analyzer/test-project/safe';
-        projectName = 'Safe Clean Pipeline';
-      } else if (target === 'test-project' || target === 'pipeline-vulnerable') {
-        projectPath = '../analyzer/test-project';
-        projectName = 'Express AST Test Suite';
-      }
-
-      const result = await scanProject(projectName, projectPath);
-      if (result?.data) {
-        setScanData(result.data);
-        setScanError(null);
-        if (result.data.attackPaths?.length > 0) {
-          setActivePathId(result.data.attackPaths[0].id);
-        } else {
-          setActivePathId(null);
-        }
+      const existing = await getAiAnalysis(scanId, { signal });
+      setAiOutput(existing);
+      if (existing && (existing.status === 'QUEUED' || existing.status === 'RUNNING')) {
+        setIsGeneratingAi(true);
+        const terminal = await pollAiAnalysisUntilTerminal(scanId, {
+          signal,
+          onStatus: (update) => setAiOutput(update),
+        });
+        setAiOutput(terminal);
+        setIsGeneratingAi(false);
       }
     } catch (err) {
-      console.error('Scan execution error:', err);
-      setScanError(err.message || 'Scan failed. Could not retrieve analysis from backend.');
-      setScanData(null);
-      setActivePathId(null);
-    } finally {
-      setIsScanning(false);
+      if (err?.code === 'REQUEST_ABORTED') return;
+      setAiRequestError(err.message || 'Could not load AI analysis.');
     }
+  }, []);
+
+  const loadScanById = useCallback(
+    async (scanId) => {
+      if (isDevMockMode) return;
+      cancelActivePolling();
+      const scanController = new AbortController();
+      scanAbortRef.current = scanController;
+
+      setIsScanning(true);
+      setScanError(null);
+      setAiOutput(null);
+      setAiRequestError(null);
+      setScanStatusText('Loading scan...');
+
+      try {
+        const scan = await getScan(scanId, { signal: scanController.signal });
+        if (scan.status === 'QUEUED' || scan.status === 'RUNNING') {
+          setScanStatusText(`Scanning (${scan.status.toLowerCase()})...`);
+          const terminalScan = await pollScanUntilTerminal(scanId, {
+            signal: scanController.signal,
+            onStatus: (s) => setScanStatusText(`Scanning (${s.status.toLowerCase()})...`),
+          });
+          if (terminalScan.status === 'FAILED') {
+            setScanData(terminalScan);
+            setScanError(terminalScan.error?.message || 'Scan failed.');
+            return;
+          }
+          applyCompletedScan(terminalScan);
+          const aiController = new AbortController();
+          aiAbortRef.current = aiController;
+          await loadAiForScan(terminalScan.id, aiController.signal);
+        } else if (scan.status === 'FAILED') {
+          setScanData(scan);
+          setScanError(scan.error?.message || 'Scan failed.');
+        } else {
+          applyCompletedScan(scan);
+          const aiController = new AbortController();
+          aiAbortRef.current = aiController;
+          await loadAiForScan(scan.id, aiController.signal);
+        }
+      } catch (err) {
+        if (err?.code === 'REQUEST_ABORTED') return;
+        setScanError(err.message || 'Failed to load scan.');
+        setScanData(null);
+      } finally {
+        setIsScanning(false);
+        setScanStatusText('');
+      }
+    },
+    [isDevMockMode, cancelActivePolling, applyCompletedScan, loadAiForScan]
+  );
+
+  const bootstrapLive = useCallback(async () => {
+    cancelActivePolling();
+    setScanError(null);
+    setAiOutput(null);
+    setAiRequestError(null);
+
+    const online = await checkBackendHealth();
+    setBackendOnline(online);
+    if (!online) {
+      setScanError('Backend server is offline.');
+      setProjects([]);
+      setScanHistory([]);
+      setScanData(null);
+      return;
+    }
+
+    try {
+      const [projList, scansList] = await Promise.all([listProjects(), listScans()]);
+      setProjects(projList);
+      setScanHistory(scansList);
+
+      if (projList.length > 0) {
+        setSelectedProjectId((prev) => (projList.some((p) => p.id === prev) ? prev : projList[0].id));
+      }
+
+      if (scansList.length > 0) {
+        await loadScanById(scansList[0].id);
+      } else if (projList.length > 0 && getBackendProtocol() === 'v1-legacy') {
+        const created = await createScan(projList[0].id);
+        const terminalScan = await pollScanUntilTerminal(created.scanId);
+        const updatedScans = await listScans();
+        setScanHistory(updatedScans);
+        applyCompletedScan(terminalScan);
+      } else {
+        setScanData(null);
+      }
+    } catch (err) {
+      setScanError(err.message || 'Failed to load projects.');
+    }
+  }, [cancelActivePolling, loadScanById, applyCompletedScan]);
+
+  const handleToggleDevMode = useCallback(() => {
+    const next = !isDevMockMode;
+    setIsDevMockMode(next);
+    if (next) {
+      cancelActivePolling();
+      const bundle = getDevFixtureBundle(devScenarioId);
+      const firstPath = bundle.scan?.graph?.attackPaths?.[0]?.id || null;
+      setActivePathId(firstPath);
+      setSelectedNode(null);
+    } else {
+      bootstrapLive();
+    }
+  }, [isDevMockMode, cancelActivePolling, devScenarioId, bootstrapLive]);
+
+  const handleChangeDevScenario = useCallback((nextScenarioId) => {
+    setDevScenarioId(nextScenarioId);
+    const bundle = getDevFixtureBundle(nextScenarioId);
+    const firstPath = bundle.scan?.graph?.attackPaths?.[0]?.id || null;
+    setActivePathId(firstPath);
+    setSelectedNode(null);
   }, []);
 
   useEffect(() => {
-    let isMounted = true;
-    const loadInitial = async () => {
-      setIsScanning(true);
-      setScanError(null);
+    let active = true;
+    const init = async () => {
+      const online = await checkBackendHealth();
+      if (!active) return;
+      setBackendOnline(online);
+      if (!online) {
+        setScanError('Backend server is offline.');
+        return;
+      }
+
       try {
-        const isOnline = await checkBackendHealth();
-        if (isMounted) setBackendOnline(isOnline);
-        const result = await scanProject('Express AST Test Suite', '../analyzer/test-project');
-        if (isMounted && result?.data) {
-          setScanData(result.data);
-          setScanError(null);
-          if (result.data.attackPaths?.length > 0) {
-            setActivePathId(result.data.attackPaths[0].id);
-          }
+        const [projList, scansList] = await Promise.all([listProjects(), listScans()]);
+        if (!active) return;
+        setProjects(projList);
+        setScanHistory(scansList);
+        if (projList.length > 0) {
+          setSelectedProjectId((prev) => (projList.some((p) => p.id === prev) ? prev : projList[0].id));
+        }
+        if (scansList.length > 0) {
+          await loadScanById(scansList[0].id);
+        } else if (projList.length > 0 && getBackendProtocol() === 'v1-legacy') {
+          setIsScanning(true);
+          setScanStatusText('Scanning project...');
+          const created = await createScan(projList[0].id);
+          if (!active) return;
+          const terminalScan = await pollScanUntilTerminal(created.scanId);
+          if (!active) return;
+          const updatedScans = await listScans();
+          if (!active) return;
+          setScanHistory(updatedScans);
+          applyCompletedScan(terminalScan);
+          setIsScanning(false);
+          setScanStatusText('');
         }
       } catch (err) {
-        console.error('Initial scan error:', err);
-        if (isMounted) {
-          setScanError(err.message || 'Failed to connect to backend on startup.');
-          setScanData(null);
-        }
-      } finally {
-        if (isMounted) setIsScanning(false);
+        if (!active) return;
+        setIsScanning(false);
+        setScanStatusText('');
+        setScanError(err.message || 'Failed to load projects.');
       }
     };
-    loadInitial();
+
+    init();
     return () => {
-      isMounted = false;
+      active = false;
+      cancelActivePolling();
     };
-  }, []);
+  }, [loadScanById, cancelActivePolling, applyCompletedScan]);
+
+  const refreshHistory = useCallback(async () => {
+    if (isDevMockMode) return;
+    setIsRefreshingHistory(true);
+    try {
+      const scansList = await listScans();
+      setScanHistory(scansList);
+    } catch {
+      // Keep existing history
+    } finally {
+      setIsRefreshingHistory(false);
+    }
+  }, [isDevMockMode]);
+
+  const executeScan = useCallback(
+    async (projectId) => {
+      if (isDevMockMode || !projectId) return;
+      cancelActivePolling();
+      const controller = new AbortController();
+      scanAbortRef.current = controller;
+
+      setIsScanning(true);
+      setScanError(null);
+      setAiOutput(null);
+      setAiRequestError(null);
+      setScanStatusText('Scanning project...');
+
+      try {
+        const online = await checkBackendHealth();
+        setBackendOnline(online);
+
+        const created = await createScan(projectId);
+        const scanId = created.scanId;
+
+        const terminalScan = await pollScanUntilTerminal(scanId, {
+          signal: controller.signal,
+          onStatus: (s) => setScanStatusText(`Scanning (${s.status.toLowerCase()})...`),
+        });
+
+        await refreshHistory();
+
+        if (terminalScan.status === 'FAILED') {
+          setScanData(terminalScan);
+          setScanError(terminalScan.error?.message || 'Scan failed.');
+          return;
+        }
+
+        applyCompletedScan(terminalScan);
+      } catch (err) {
+        if (err?.code === 'REQUEST_ABORTED') return;
+        setScanError(err.message || 'Scan failed.');
+        setScanData(null);
+        setActivePathId(null);
+      } finally {
+        setIsScanning(false);
+        setScanStatusText('');
+      }
+    },
+    [isDevMockMode, cancelActivePolling, refreshHistory, applyCompletedScan]
+  );
 
   const handleUploadFile = async (e) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    e.target.value = '';
+    if (!file || isDevMockMode) return;
 
     setIsScanning(true);
     setScanError(null);
+    setScanStatusText(`Uploading ${file.name}...`);
+
     try {
-      const result = await uploadAndScan(file, file.name.replace(/\.[^/.]+$/, ''));
-      setScanData(result.data);
-      setScanError(null);
-      if (result.data.attackPaths?.length > 0) {
-        setActivePathId(result.data.attackPaths[0].id);
+      const uploaded = await uploadProject(file);
+      const projList = await listProjects();
+      setProjects(projList);
+      setSelectedProjectId(uploaded.id);
+      if (uploaded._immediateScan) {
+        await refreshHistory();
+        applyCompletedScan(uploaded._immediateScan);
+        setIsScanning(false);
+        setScanStatusText('');
       } else {
-        setActivePathId(null);
+        await executeScan(uploaded.id);
       }
     } catch (err) {
-      console.error('Upload scan error:', err);
-      setScanError(err.message || 'Upload scan failed.');
-      setScanData(null);
-    } finally {
+      setScanError(err.message || 'Upload failed.');
       setIsScanning(false);
+      setScanStatusText('');
     }
   };
 
-  const riskSummary = scanData?.riskSummary || {
-    overallPosture: scanData?.attackPaths?.length === 0 ? 'SAFE' : 'CRITICAL',
-    maxRiskScore: scanData?.attackPaths?.length === 0 ? 0 : 9,
-    totalPaths: scanData?.attackPaths?.length || 0,
+  const handleTriggerAi = useCallback(async () => {
+    if (!scanData?.id || scanData.status !== 'COMPLETED' || isDevMockMode) return;
+    aiAbortRef.current?.abort();
+    const controller = new AbortController();
+    aiAbortRef.current = controller;
+
+    setIsGeneratingAi(true);
+    setAiRequestError(null);
+
+    try {
+      const initial = await triggerAiAnalysis(scanData.id);
+      setAiOutput(initial);
+      if (initial.status === 'COMPLETED' || initial.status === 'FAILED') {
+        setIsGeneratingAi(false);
+        return;
+      }
+
+      const terminal = await pollAiAnalysisUntilTerminal(scanData.id, {
+        signal: controller.signal,
+        onStatus: (update) => setAiOutput(update),
+      });
+      setAiOutput(terminal);
+    } catch (err) {
+      if (err?.code === 'REQUEST_ABORTED') return;
+      setAiRequestError(err.message || 'Could not generate AI report.');
+    } finally {
+      setIsGeneratingAi(false);
+    }
+  }, [scanData, isDevMockMode]);
+
+  const devBundle = useMemo(
+    () => (isDevMockMode ? getDevFixtureBundle(devScenarioId) : null),
+    [isDevMockMode, devScenarioId]
+  );
+
+  const activeProjects = isDevMockMode ? devBundle.projects : projects;
+  const activeScanHistory = isDevMockMode ? devBundle.scans : scanHistory;
+  const activeScanData = isDevMockMode ? devBundle.scan : scanData;
+  const activeAiOutput = isDevMockMode ? devBundle.ai : aiOutput;
+  const activeScanError = isDevMockMode ? null : scanError;
+  const activeIsScanning = isDevMockMode ? false : isScanning;
+
+  const analyzer = activeScanData?.analyzer || null;
+  const graph = activeScanData?.graph || null;
+  const findings = useMemo(() => analyzer?.findings || [], [analyzer]);
+  const riskSummary = graph?.riskSummary || {
+    severityCounts: { LOW: 0, MEDIUM: 0, HIGH: 0, CRITICAL: 0 },
+    overallSeverity: null,
+    findingCount: findings.length,
+    attackPathCount: 0,
   };
 
-  const routeNodesCount = (scanData?.graph?.nodes || []).filter(
-    (n) => n.data?.category === 'ROUTE' || n.type === 'routeNode'
-  ).length || 0;
+  const enrichedPaths = useMemo(() => enrichAttackPaths(graph, analyzer), [graph, analyzer]);
 
-  const chokepointsCount = scanData?.chokepoints?.summary?.fixesToBlockAllPaths ||
-    (scanData?.chokepoints?.primary ? 1 : 0);
+  const standaloneFindings = useMemo(() => {
+    const ids = new Set(graph?.standaloneFindingIds || []);
+    return findings.filter((f) => ids.has(f.id));
+  }, [findings, graph]);
 
-  const isCleanProject = scanData && (scanData.attackPaths?.length === 0);
+  const unresolvedFindings = useMemo(() => {
+    const ids = new Set(graph?.unresolvedFindingIds || []);
+    return findings.filter((f) => ids.has(f.id));
+  }, [findings, graph]);
+
+  const chokepoints = graph?.chokepoints || [];
+
+  const tabs = [
+    { id: 'story', icon: LayoutGrid, label: 'Summary' },
+    { id: 'graph', icon: GitFork, label: 'Flow Map' },
+    { id: 'table', icon: List, label: `Issues (${findings.length})` },
+    { id: 'ai', icon: Sparkles, label: 'AI Fix' },
+  ];
 
   return (
-    <div className="app-container" style={{ background: '#090d16', minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-      {/* ── Top Main Navbar ── */}
-      <header className="top-navbar" style={{ background: 'rgba(9, 13, 22, 0.95)', borderBottom: '1px solid rgba(255, 255, 255, 0.08)' }}>
-        {/* Brand */}
-        <div className="brand-section">
-          <div className="brand-logo-icon" style={{ background: 'linear-gradient(135deg, #00f2fe 0%, #0284c7 100%)' }}>
-            <Shield size={20} strokeWidth={2.5} color="#050b14" />
-          </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span className="brand-title">ThreatFlow AI</span>
-              <span className="brand-badge" style={{ background: 'rgba(6, 182, 212, 0.15)', color: '#22d3ee', border: '1px solid rgba(6, 182, 212, 0.3)' }}>
-                Evaluation 1 Prototype
-              </span>
-            </div>
-            <div style={{ fontSize: '0.68rem', color: '#64748b' }}>
-              Visual AST Attack Graph & Chokepoint Defense Dashboard
-            </div>
-          </div>
-        </div>
-
-        {/* Tab Switcher */}
-        <nav style={{ display: 'flex', gap: 6, background: 'rgba(15, 23, 42, 0.8)', padding: 4, borderRadius: 10, border: '1px solid rgba(255, 255, 255, 0.08)' }}>
-          <button
-            onClick={() => setActiveTab('story')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              padding: '6px 14px',
-              borderRadius: 8,
-              border: 'none',
-              background: activeTab === 'story' ? 'linear-gradient(135deg, #00f2fe 0%, #0284c7 100%)' : 'transparent',
-              color: activeTab === 'story' ? '#050b14' : '#94a3b8',
-              fontWeight: 700,
-              fontSize: '0.82rem',
-              cursor: 'pointer',
-              transition: 'all 0.2s ease',
-            }}
-          >
-            <LayoutDashboard size={14} />
-            <span>Attack Story Flow</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('graph')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              padding: '6px 14px',
-              borderRadius: 8,
-              border: 'none',
-              background: activeTab === 'graph' ? 'linear-gradient(135deg, #00f2fe 0%, #0284c7 100%)' : 'transparent',
-              color: activeTab === 'graph' ? '#050b14' : '#94a3b8',
-              fontWeight: 700,
-              fontSize: '0.82rem',
-              cursor: 'pointer',
-              transition: 'all 0.2s ease',
-            }}
-          >
-            <GitGraph size={14} />
-            <span>Attack Graph Workspace ({scanData?.graph?.nodes?.length || 0})</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('patch')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              padding: '6px 14px',
-              borderRadius: 8,
-              border: 'none',
-              background: activeTab === 'patch' ? 'linear-gradient(135deg, #00f2fe 0%, #0284c7 100%)' : 'transparent',
-              color: activeTab === 'patch' ? '#050b14' : '#94a3b8',
-              fontWeight: 700,
-              fontSize: '0.82rem',
-              cursor: 'pointer',
-              transition: 'all 0.2s ease',
-            }}
-          >
-            <ShieldCheck size={14} />
-            <span>1-Click Fix Studio</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('table')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              padding: '6px 14px',
-              borderRadius: 8,
-              border: 'none',
-              background: activeTab === 'table' ? 'linear-gradient(135deg, #00f2fe 0%, #0284c7 100%)' : 'transparent',
-              color: activeTab === 'table' ? '#050b14' : '#94a3b8',
-              fontWeight: 700,
-              fontSize: '0.82rem',
-              cursor: 'pointer',
-              transition: 'all 0.2s ease',
-            }}
-          >
-            <ListFilter size={14} />
-            <span>Findings ({scanData?.findings?.length || 0})</span>
-          </button>
-        </nav>
-
-        {/* Project Selector & Actions */}
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', width: '100vw', background: '#f5f5f7', color: '#1d1d1f', overflow: 'hidden' }}>
+      {/* Apple Frosted Top Navigation */}
+      <header
+        style={{
+          height: 62,
+          flexShrink: 0,
+          padding: '0 28px',
+          borderBottom: '1px solid rgba(0, 0, 0, 0.08)',
+          background: 'rgba(255, 255, 255, 0.82)',
+          backdropFilter: 'blur(20px)',
+          WebkitBackdropFilter: 'blur(20px)',
+          display: 'grid',
+          gridTemplateColumns: '1fr auto 1fr',
+          alignItems: 'center',
+          gap: 16,
+          zIndex: 20,
+        }}
+      >
+        {/* Left: Apple-clean Brand */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <select
-            value={activeTarget}
-            onChange={(e) => {
-              setActiveTarget(e.target.value);
-              executeScan(e.target.value);
-            }}
-            style={{
-              padding: '6px 12px',
-              background: 'rgba(15, 23, 42, 0.9)',
-              border: '1px solid rgba(255, 255, 255, 0.12)',
-              borderRadius: 6,
-              color: '#f8fafc',
-              fontSize: '0.8rem',
-              outline: 'none',
-              cursor: 'pointer',
-            }}
-          >
-            <option value="test-project">Express AST Test Suite (Multi-tier Injection)</option>
-            <option value="demo-vuln-app">Demo Vulnerable App (backend/demo-vuln-app)</option>
-            <option value="pipeline-safe">Safe Clean Pipeline (0 Vulnerabilities)</option>
-          </select>
-
-          <button
-            className="btn-primary"
-            disabled={isScanning}
-            onClick={() => executeScan(activeTarget)}
-            style={{ padding: '6px 14px', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: 6 }}
-          >
-            {isScanning ? (
-              <>
-                <Activity size={14} className="pulse-dot" />
-                <span>Scanning...</span>
-              </>
-            ) : (
-              <>
-                <Play size={14} />
-                <span>Run Scan</span>
-              </>
-            )}
-          </button>
-
-          <button
-            className="btn-secondary"
-            title="Upload Project ZIP or .js file"
-            onClick={() => fileInputRef.current?.click()}
-            style={{ padding: '6px 10px', display: 'flex', alignItems: 'center' }}
-          >
-            <Upload size={14} />
-          </button>
-          <input
-            type="file"
-            ref={fileInputRef}
-            onChange={handleUploadFile}
-            accept=".zip,.js,.json"
-            style={{ display: 'none' }}
-          />
-
-          {/* Backend Status indicator */}
           <div
             style={{
+              width: 32,
+              height: 32,
+              borderRadius: 9,
+              background: 'linear-gradient(180deg, #0a84ff, #0071e3)',
               display: 'flex',
               alignItems: 'center',
-              gap: 6,
-              fontSize: '0.72rem',
-              padding: '4px 10px',
-              borderRadius: 20,
-              background: scanError ? 'rgba(239, 68, 68, 0.15)' : backendOnline ? 'rgba(16, 185, 129, 0.12)' : 'rgba(245, 158, 11, 0.12)',
-              color: scanError ? '#f87171' : backendOnline ? '#34d399' : '#fbbf24',
-              border: `1px solid ${scanError ? 'rgba(239, 68, 68, 0.35)' : backendOnline ? 'rgba(16, 185, 129, 0.3)' : 'rgba(245, 158, 11, 0.3)'}`,
+              justifyContent: 'center',
+              boxShadow: '0 2px 8px rgba(0, 113, 227, 0.25)',
             }}
           >
-            <Server size={12} />
-            <span>{scanError ? 'Scan Error' : backendOnline ? ':3001 Live' : 'Backend Offline'}</span>
+            <Shield size={17} color="#ffffff" strokeWidth={2.2} />
           </div>
+          <span style={{ fontWeight: 700, fontSize: '1.02rem', letterSpacing: '-0.02em', color: '#1d1d1f' }}>
+            ThreatFlow
+          </span>
+          {!isDevMockMode && (
+            <span
+              title={backendOnline ? 'Backend Connected' : 'Backend Offline'}
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: '50%',
+                background: activeScanError ? '#ff3b30' : backendOnline ? '#28cd41' : '#ff9500',
+              }}
+            />
+          )}
+        </div>
+
+        {/* Center: Apple Segmented Control */}
+        <nav
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 2,
+            background: 'rgba(0, 0, 0, 0.05)',
+            padding: 3,
+            borderRadius: 999,
+          }}
+        >
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '6px 15px',
+                  borderRadius: 999,
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontSize: '0.83rem',
+                  fontWeight: active ? 600 : 500,
+                  background: active ? '#ffffff' : 'transparent',
+                  color: active ? '#1d1d1f' : '#6e6e73',
+                  boxShadow: active ? '0 1px 4px rgba(0, 0, 0, 0.1)' : 'none',
+                  transition: 'all 0.16s ease',
+                }}
+              >
+                <Icon size={14} />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Right: Clean Actions */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
+          {!isDevMockMode && (
+            <>
+              <button
+                className="tf-btn-ghost"
+                onClick={() => {
+                  refreshHistory();
+                  setHistoryOpen(true);
+                }}
+                style={{ padding: '7px 12px', fontSize: '0.8rem' }}
+              >
+                <History size={14} />
+                <span>History</span>
+              </button>
+
+              <button
+                className="tf-btn-ghost"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={activeIsScanning}
+                style={{ padding: '7px 12px', fontSize: '0.8rem' }}
+              >
+                <Upload size={14} />
+                <span>Upload ZIP</span>
+              </button>
+              <input
+                type="file"
+                ref={fileInputRef}
+                onChange={handleUploadFile}
+                accept=".zip"
+                style={{ display: 'none' }}
+              />
+
+              <button
+                className="tf-btn-primary"
+                disabled={activeIsScanning || !selectedProjectId}
+                onClick={() => executeScan(selectedProjectId)}
+                style={{ padding: '7px 16px', fontSize: '0.82rem' }}
+              >
+                {activeIsScanning ? <Activity size={14} className="pulse-dot" /> : <Play size={14} />}
+                <span>{activeIsScanning ? 'Scanning' : 'Scan'}</span>
+              </button>
+            </>
+          )}
+
+          <button
+            className="tf-btn-ghost"
+            onClick={handleToggleDevMode}
+            style={{
+              padding: '7px 12px',
+              fontSize: '0.8rem',
+              background: isDevMockMode ? 'rgba(0, 113, 227, 0.1)' : undefined,
+              color: isDevMockMode ? '#0071e3' : '#6e6e73',
+              borderColor: isDevMockMode ? 'rgba(0, 113, 227, 0.25)' : undefined,
+            }}
+          >
+            <FlaskConical size={14} />
+            <span>{isDevMockMode ? 'Sample Mode' : 'Demo'}</span>
+          </button>
         </div>
       </header>
 
-      {/* ── Security Posture Metrics Strip ── */}
-      <section
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(4, 1fr)',
-          gap: 12,
-          padding: '12px 24px',
-          background: 'rgba(11, 17, 32, 0.65)',
-          borderBottom: '1px solid rgba(255, 255, 255, 0.06)',
-        }}
-      >
-        {/* Metric 1: Total Attack Paths */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 14px', background: 'rgba(15, 23, 42, 0.7)', borderRadius: 10, border: '1px solid rgba(255, 255, 255, 0.06)' }}>
-          <div style={{ width: 34, height: 34, borderRadius: 8, background: isCleanProject ? 'rgba(16, 185, 129, 0.14)' : 'rgba(239, 68, 68, 0.14)', border: `1px solid ${isCleanProject ? 'rgba(16, 185, 129, 0.3)' : 'rgba(239, 68, 68, 0.3)'}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            {isCleanProject ? <ShieldCheck size={18} color="#10b981" /> : <AlertTriangle size={18} color="#ef4444" />}
-          </div>
-          <div>
-            <div style={{ fontSize: '0.68rem', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 700 }}>Total Attack Paths</div>
-            <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#f8fafc' }}>
-              {scanData?.attackPaths?.length ?? 0}{' '}
-              <span style={{ fontSize: '0.75rem', fontWeight: 600, color: isCleanProject ? '#34d399' : '#f87171' }}>
-                {isCleanProject ? 'Clean / 0 Detected' : 'Paths Identified'}
-              </span>
-            </div>
-          </div>
-        </div>
+      {/* Partial Coverage Warning */}
+      {!activeScanError && !activeIsScanning && analyzer && (
+        <CoverageDiagnosticsBanner coverage={analyzer.coverage} diagnostics={analyzer.diagnostics} />
+      )}
 
-        {/* Metric 2: Max Risk Posture */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 14px', background: 'rgba(15, 23, 42, 0.7)', borderRadius: 10, border: '1px solid rgba(255, 255, 255, 0.06)' }}>
-          <div style={{ width: 34, height: 34, borderRadius: 8, background: isCleanProject ? 'rgba(16, 185, 129, 0.14)' : 'rgba(245, 158, 11, 0.14)', border: `1px solid ${isCleanProject ? 'rgba(16, 185, 129, 0.3)' : 'rgba(245, 158, 11, 0.3)'}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Zap size={18} color={isCleanProject ? '#10b981' : '#f59e0b'} />
-          </div>
-          <div>
-            <div style={{ fontSize: '0.68rem', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 700 }}>Max Risk Posture</div>
-            <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#f8fafc', display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ color: isCleanProject ? '#34d399' : '#f8fafc' }}>
-                {isCleanProject ? 'SAFE / CLEAN' : (riskSummary.overallPosture || 'CRITICAL')}
-              </span>
-              <span style={{ fontSize: '0.72rem', padding: '1px 6px', borderRadius: 4, background: isCleanProject ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.2)', color: isCleanProject ? '#34d399' : '#f87171', border: `1px solid ${isCleanProject ? 'rgba(16, 185, 129, 0.4)' : 'rgba(239, 68, 68, 0.4)'}` }}>
-                {isCleanProject ? '0/9' : `${riskSummary.maxRiskScore || 9}/9`}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Metric 3: Analyzed Routes */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 14px', background: 'rgba(15, 23, 42, 0.7)', borderRadius: 10, border: '1px solid rgba(255, 255, 255, 0.06)' }}>
-          <div style={{ width: 34, height: 34, borderRadius: 8, background: 'rgba(168, 85, 247, 0.14)', border: '1px solid rgba(168, 85, 247, 0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Globe size={18} color="#c084fc" />
-          </div>
-          <div>
-            <div style={{ fontSize: '0.68rem', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 700 }}>Analyzed Ingress Routes</div>
-            <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#f8fafc' }}>
-              {routeNodesCount} <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#c084fc' }}>Exposed Endpoints</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Metric 4: Identified Chokepoints */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 14px', background: 'rgba(15, 23, 42, 0.7)', borderRadius: 10, border: '1px solid rgba(255, 255, 255, 0.06)' }}>
-          <div style={{ width: 34, height: 34, borderRadius: 8, background: 'rgba(16, 185, 129, 0.14)', border: '1px solid rgba(16, 185, 129, 0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Target size={18} color="#10b981" />
-          </div>
-          <div>
-            <div style={{ fontSize: '0.68rem', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 700 }}>Identified Chokepoints</div>
-            <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#f8fafc' }}>
-              {chokepointsCount} <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#34d399' }}>{isCleanProject ? '0 Needed (Secure)' : 'Fixes Collapse All'}</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Main Workspace ── */}
+      {/* Main Content */}
       <main style={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-        {/* Scan Error State Banner */}
-        {scanError && !isScanning && (
-          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 24px' }}>
-            <div
-              style={{
-                maxWidth: 680,
-                width: '100%',
-                background: 'rgba(15, 23, 42, 0.95)',
-                border: '1px solid rgba(239, 68, 68, 0.35)',
-                boxShadow: '0 12px 40px rgba(0, 0, 0, 0.6), 0 0 24px rgba(239, 68, 68, 0.12)',
-                borderRadius: 16,
-                padding: '32px 36px',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16 }}>
-                <div
-                  style={{
-                    width: 48,
-                    height: 48,
-                    borderRadius: 12,
-                    background: 'rgba(239, 68, 68, 0.15)',
-                    border: '1px solid rgba(239, 68, 68, 0.4)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                  }}
-                >
-                  <AlertOctagon size={26} color="#ef4444" />
-                </div>
-                <div style={{ flex: 1 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#f8fafc' }}>
-                      Scan Execution Failed
-                    </h3>
-                    <span
-                      style={{
-                        fontSize: '0.72rem',
-                        fontWeight: 800,
-                        padding: '2px 8px',
-                        borderRadius: 4,
-                        background: 'rgba(239, 68, 68, 0.2)',
-                        color: '#f87171',
-                        border: '1px solid rgba(239, 68, 68, 0.4)',
-                      }}
-                    >
-                      Backend Error
-                    </span>
-                  </div>
-
-                  <p style={{ fontSize: '0.88rem', color: '#cbd5e1', lineHeight: 1.6, marginTop: 10 }}>
-                    {scanError}
-                  </p>
-
-                  <div
-                    style={{
-                      marginTop: 16,
-                      padding: '12px 14px',
-                      background: 'rgba(9, 13, 22, 0.75)',
-                      borderRadius: 8,
-                      border: '1px solid rgba(255, 255, 255, 0.08)',
-                    }}
-                  >
-                    <div style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>
-                      Scan Diagnostics
-                    </div>
-                    <div className="mono" style={{ fontSize: '0.78rem', color: '#22d3ee', marginTop: 4 }}>
-                      Selected Target: <span style={{ color: '#f8fafc' }}>{activeTarget}</span>
-                    </div>
-                    <div className="mono" style={{ fontSize: '0.78rem', color: '#94a3b8', marginTop: 2 }}>
-                      Backend Endpoint: http://localhost:3001/api/scan
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', gap: 12, marginTop: 20 }}>
-                    <button
-                      className="btn-primary"
-                      onClick={() => executeScan(activeTarget)}
-                      style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.82rem' }}
-                    >
-                      <RotateCcw size={14} />
-                      <span>Retry Scan</span>
-                    </button>
-                  </div>
-                </div>
+        {activeScanError && !activeIsScanning && (
+          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+            <div className="tf-card" style={{ maxWidth: 420, width: '100%', padding: 32, textAlign: 'center' }}>
+              <AlertCircle size={34} color="#ff3b30" style={{ margin: '0 auto 12px' }} />
+              <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#1d1d1f' }}>Server Offline</h2>
+              <p style={{ fontSize: '0.88rem', color: '#6e6e73', marginTop: 6 }}>
+                Start the backend server or open Sample Mode to preview.
+              </p>
+              <div style={{ display: 'flex', justifyContent: 'center', gap: 10, marginTop: 22 }}>
+                <button className="tf-btn-primary" onClick={handleToggleDevMode}>
+                  <FlaskConical size={14} />
+                  <span>Open Sample</span>
+                </button>
+                <button className="tf-btn-ghost" onClick={bootstrapLive}>
+                  <RotateCcw size={14} />
+                  <span>Retry</span>
+                </button>
               </div>
             </div>
           </div>
         )}
 
-        {/* Loading Spinner */}
-        {isScanning && (
-          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 16 }}>
-            <Activity size={32} color="#00f2fe" className="pulse-dot" />
-            <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#f8fafc' }}>
-              Executing Babel AST & Source-to-Sink Taint Scan...
-            </div>
-            <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
-              Querying backend at http://localhost:3001/api/scan
+        {activeIsScanning && (
+          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 12 }}>
+            <Activity size={28} color="#0071e3" className="pulse-dot" />
+            <div style={{ fontSize: '0.96rem', fontWeight: 600, color: '#1d1d1f' }}>{scanStatusText || 'Scanning...'}</div>
+          </div>
+        )}
+
+        {!activeScanError && !activeIsScanning && !activeScanData && (
+          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+            <div style={{ textAlign: 'center', maxWidth: 380 }}>
+              <Shield size={36} color="#0071e3" style={{ margin: '0 auto 12px' }} />
+              <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#1d1d1f' }}>No Scan Yet</h2>
+              <p style={{ fontSize: '0.88rem', color: '#6e6e73', marginTop: 6 }}>
+                Click Scan or Upload ZIP above to check a project.
+              </p>
             </div>
           </div>
         )}
 
-        {/* Normal Content Views (when no error and not scanning) */}
-        {!scanError && !isScanning && (
+        {!activeScanError && !activeIsScanning && activeScanData && (
           <>
-            {/* TAB 1: Attack Story Flow */}
             {activeTab === 'story' && (
-              <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-                <AttackStoryFlow
-                  attackPaths={scanData?.attackPaths || []}
-                  activePathId={activePathId}
-                  onSelectPath={setActivePathId}
-                  chokepoints={scanData?.chokepoints}
-                />
+              <div style={{ flex: 1, overflowY: 'auto' }}>
+                <div style={{ maxWidth: 960, margin: '0 auto', padding: '28px 24px 48px', display: 'flex', flexDirection: 'column', gap: 20 }}>
+                  {/* Apple Clean Hero Card */}
+                  <div
+                    className="tf-card"
+                    style={{
+                      padding: '24px 28px',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: 20,
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                      <div
+                        style={{
+                          width: 48,
+                          height: 48,
+                          borderRadius: 14,
+                          background: findings.length === 0 ? 'rgba(40, 205, 65, 0.14)' : 'rgba(255, 59, 48, 0.12)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {findings.length === 0 ? (
+                          <CheckCircle2 size={24} color="#28cd41" />
+                        ) : (
+                          <AlertTriangle size={24} color="#ff3b30" />
+                        )}
+                      </div>
+                      <div>
+                        <h1 style={{ fontSize: '1.5rem', fontWeight: 700, letterSpacing: '-0.025em', color: '#1d1d1f' }}>
+                          {findings.length === 0
+                            ? 'Everything Looks Safe'
+                            : `${findings.length} Security Risk${findings.length === 1 ? '' : 's'} Found`}
+                        </h1>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 4, fontSize: '0.86rem', color: '#6e6e73' }}>
+                          <span>Risk: <strong style={{ color: riskSummary.overallSeverity ? '#ff9500' : '#28cd41' }}>{riskSummary.overallSeverity || 'None'}</strong></span>
+                          <span>•</span>
+                          <span>{riskSummary.attackPathCount} Flow Path{riskSummary.attackPathCount === 1 ? '' : 's'}</span>
+                          <span>•</span>
+                          <span>{analyzer?.routes?.length ?? 0} URLs</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Apple Pill Project Picker */}
+                    <div>
+                      {isDevMockMode ? (
+                        <select
+                          value={devScenarioId}
+                          onChange={(e) => handleChangeDevScenario(e.target.value)}
+                          style={{
+                            padding: '8px 14px',
+                            background: '#f2f2f7',
+                            border: '1px solid rgba(0, 0, 0, 0.08)',
+                            borderRadius: 999,
+                            color: '#1d1d1f',
+                            fontSize: '0.84rem',
+                            fontWeight: 500,
+                            outline: 'none',
+                          }}
+                        >
+                          {DEV_FIXTURE_SCENARIOS.map((sc) => (
+                            <option key={sc.id} value={sc.id}>
+                              {sc.label}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <select
+                          value={selectedProjectId}
+                          onChange={(e) => {
+                            const nextId = e.target.value;
+                            setSelectedProjectId(nextId);
+                            executeScan(nextId);
+                          }}
+                          disabled={activeProjects.length === 0 || activeIsScanning}
+                          style={{
+                            padding: '8px 14px',
+                            background: '#f2f2f7',
+                            border: '1px solid rgba(0, 0, 0, 0.08)',
+                            borderRadius: 999,
+                            color: '#1d1d1f',
+                            fontSize: '0.84rem',
+                            fontWeight: 500,
+                            outline: 'none',
+                            minWidth: 230,
+                          }}
+                        >
+                          {activeProjects.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.name}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Clean Expandable Issue Cards */}
+                  <AttackStoryFlow
+                    attackPaths={enrichedPaths}
+                    standaloneFindings={standaloneFindings}
+                    unresolvedFindings={unresolvedFindings}
+                    activePathId={activePathId}
+                    onSelectPath={(pathId) => {
+                      setActivePathId(pathId);
+                      setActiveTab('graph');
+                    }}
+                    chokepoints={chokepoints}
+                    graph={graph}
+                    analyzer={analyzer}
+                    aiOutput={activeAiOutput}
+                    onOpenAiTab={() => setActiveTab('ai')}
+                  />
+                </div>
               </div>
             )}
 
-            {/* TAB 2: Interactive Split Workspace */}
             {activeTab === 'graph' && (
-              <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: '7fr 3fr', position: 'relative', overflow: 'hidden' }}>
-                <div style={{ position: 'relative', height: '100%', minHeight: 0, borderRight: '1px solid rgba(255, 255, 255, 0.08)' }}>
-                  <div
-                    style={{
-                      position: 'absolute',
-                      top: 14,
-                      left: 18,
-                      zIndex: 10,
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 8,
-                      background: 'rgba(9, 13, 22, 0.88)',
-                      padding: '6px 14px',
-                      borderRadius: 8,
-                      border: '1px solid rgba(255, 255, 255, 0.1)',
-                      backdropFilter: 'blur(8px)',
-                    }}
-                  >
-                    <Radio size={14} color="#00f2fe" className="pulse-dot" />
-                    <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#e2e8f0' }}>
-                      Interactive Directed Attack Graph ({scanData?.graph?.nodes?.length || 0} Nodes)
-                    </span>
-                    <span style={{ fontSize: '0.7rem', color: '#64748b' }}>
-                      • Click node to inspect • Click path to filter
-                    </span>
-                  </div>
-
+              <div style={{ flex: 1, height: '100%', minHeight: 0, display: 'flex', position: 'relative', overflow: 'hidden' }}>
+                <div style={{ flex: 1, position: 'relative', height: '100%', minWidth: 0, minHeight: 0, borderRight: '1px solid rgba(0, 0, 0, 0.08)' }}>
                   <AttackGraphCanvas
-                    graph={scanData?.graph}
+                    graph={graph}
+                    analyzer={analyzer}
                     activePathId={activePathId}
                     onSelectNode={setSelectedNode}
                   />
-
-                  {/* Node Details Slide-Over Drawer */}
                   <NodeDetailsDrawer
                     node={selectedNode}
                     onClose={() => setSelectedNode(null)}
@@ -575,43 +772,75 @@ export function App() {
                   />
                 </div>
 
-                {/* Right 30%: Priority Attack Feed & Master Chokepoint Panel */}
-                <div style={{ overflowY: 'auto', padding: '16px', display: 'flex', flexDirection: 'column', gap: 16, background: 'rgba(9, 13, 22, 0.6)' }}>
-                  <ChokepointPanel chokepoints={scanData?.chokepoints} />
-
-                  <div>
-                    <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 10 }}>
-                      Priority Attack Paths (Sorted by Risk Score)
-                    </div>
-                    <AttackPathsPanel
-                      attackPaths={scanData?.attackPaths || []}
-                      activePathId={activePathId}
+                <div style={{ width: 310, flexShrink: 0, height: '100%', overflowY: 'auto', padding: 14, display: 'flex', flexDirection: 'column', gap: 14, background: '#f5f5f7' }}>
+                  {chokepoints.length > 0 && (
+                    <ChokepointPanel
+                      chokepoints={chokepoints}
+                      graph={graph}
+                      analyzer={analyzer}
                       onSelectPath={setActivePathId}
                     />
-                  </div>
+                  )}
+                  <AttackPathsPanel
+                    attackPaths={enrichedPaths}
+                    standaloneFindings={standaloneFindings}
+                    unresolvedFindings={unresolvedFindings}
+                    activePathId={activePathId}
+                    onSelectPath={setActivePathId}
+                  />
                 </div>
               </div>
             )}
 
-            {/* TAB 3: 1-Click Fix Studio */}
-            {activeTab === 'patch' && (
+            {activeTab === 'table' && (
               <div style={{ flex: 1, overflowY: 'auto' }}>
-                <CodePatchView
-                  chokepoints={scanData?.chokepoints}
-                  attackPaths={scanData?.attackPaths || []}
-                />
+                <div style={{ maxWidth: 960, margin: '0 auto' }}>
+                  <FindingsTableView
+                    findings={findings}
+                    standaloneFindingIds={graph?.standaloneFindingIds || []}
+                    unresolvedFindingIds={graph?.unresolvedFindingIds || []}
+                    coverage={analyzer?.coverage}
+                    diagnostics={analyzer?.diagnostics || []}
+                  />
+                </div>
               </div>
             )}
 
-            {/* TAB 4: Findings Table */}
-            {activeTab === 'table' && (
+            {activeTab === 'ai' && (
               <div style={{ flex: 1, overflowY: 'auto' }}>
-                <FindingsTableView findings={scanData?.findings || []} />
+                <div style={{ maxWidth: 900, margin: '0 auto' }}>
+                  <AiInsightsView
+                    scan={activeScanData}
+                    aiOutput={activeAiOutput}
+                    isGeneratingAi={isGeneratingAi}
+                    aiRequestError={aiRequestError}
+                    onTriggerAi={handleTriggerAi}
+                    onSelectPath={(pathId) => {
+                      setActivePathId(pathId);
+                      setActiveTab('graph');
+                    }}
+                    isDevMockMode={isDevMockMode}
+                    onPreviewSample={() => {
+                      setIsDevMockMode(true);
+                      setDevScenarioId('fixture-mixed');
+                    }}
+                  />
+                </div>
               </div>
             )}
           </>
         )}
       </main>
+
+      <ScanHistoryDrawer
+        isOpen={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        scans={activeScanHistory}
+        activeScanId={activeScanData?.id}
+        onSelectScan={(scanId) => loadScanById(scanId)}
+        onRefresh={refreshHistory}
+        isLoading={isRefreshingHistory}
+      />
     </div>
   );
 }

@@ -1,152 +1,99 @@
 import React, { memo } from 'react';
 import { Handle, Position } from '@xyflow/react';
-import { Globe, Code2, LogIn, Boxes, AlertOctagon, Cpu } from 'lucide-react';
+import { Globe, Code2, LogIn, Boxes, AlertOctagon, ShieldAlert, Cpu } from 'lucide-react';
 
 const CATEGORY_THEMES = {
-  ROUTE: {
-    icon: Globe,
-    title: 'INGRESS ROUTE',
-    border: '#a855f7', // Purple accent
-    badgeColor: '#c084fc',
-    badgeBg: 'rgba(168, 85, 247, 0.16)',
-    glow: 'rgba(168, 85, 247, 0.4)',
-  },
-  FUNCTION: {
-    icon: Code2,
-    title: 'CONTROLLER',
-    border: '#64748b', // Slate
-    badgeColor: '#94a3b8',
-    badgeBg: 'rgba(100, 116, 139, 0.16)',
-    glow: 'rgba(100, 116, 139, 0.3)',
-  },
-  SOURCE: {
-    icon: LogIn,
-    title: 'TAINT SOURCE',
-    border: '#f59e0b', // Amber
-    badgeColor: '#fbbf24',
-    badgeBg: 'rgba(245, 158, 11, 0.18)',
-    glow: 'rgba(245, 158, 11, 0.4)',
-  },
-  VARIABLE: {
-    icon: Boxes,
-    title: 'DATA FLOW VAR',
-    border: '#06b6d4', // Cyan
-    badgeColor: '#22d3ee',
-    badgeBg: 'rgba(6, 182, 212, 0.16)',
-    glow: 'rgba(6, 182, 212, 0.4)',
-  },
-  SINK: {
-    icon: AlertOctagon,
-    title: 'DANGEROUS SINK',
-    border: '#ef4444', // Red / Alert
-    badgeColor: '#f87171',
-    badgeBg: 'rgba(239, 68, 68, 0.22)',
-    glow: 'rgba(239, 68, 68, 0.55)',
-  },
+  ROUTE: { icon: Globe, title: 'Web URL', accent: '#af52de', bg: 'rgba(175, 82, 222, 0.12)' },
+  FUNCTION: { icon: Code2, title: 'Function', accent: '#6e6e73', bg: 'rgba(110, 110, 115, 0.12)' },
+  SOURCE: { icon: LogIn, title: 'User Input', accent: '#ff9500', bg: 'rgba(255, 149, 0, 0.14)' },
+  VARIABLE: { icon: Boxes, title: 'Variable', accent: '#0071e3', bg: 'rgba(0, 113, 227, 0.12)' },
+  SINK: { icon: AlertOctagon, title: 'Sensitive', accent: '#ff3b30', bg: 'rgba(255, 59, 48, 0.14)' },
+  FINDING: { icon: ShieldAlert, title: 'Issue', accent: '#ff3b30', bg: 'rgba(255, 59, 48, 0.14)' },
 };
 
 export const CyberNode = memo(({ data, selected }) => {
-  const category = (data.category || data.badge || 'FUNCTION').toUpperCase();
+  const category = (data.category || data.nodeType || 'FUNCTION').toUpperCase();
   const theme = CATEGORY_THEMES[category] || {
     icon: Cpu,
     title: category,
-    border: '#64748b',
-    badgeColor: '#94a3b8',
-    badgeBg: 'rgba(100, 116, 139, 0.15)',
-    glow: 'none',
+    accent: '#6e6e73',
+    bg: 'rgba(110, 110, 115, 0.12)',
   };
-
-  const IconComponent = theme.icon;
-  const isSink = category === 'SINK';
+  const Icon = theme.icon;
   const isDimmed = data.isDimmed;
   const isHighlighted = data.isHighlighted;
 
   return (
     <div
       style={{
-        width: 185,
-        background: isHighlighted ? 'rgba(15, 23, 42, 0.95)' : 'rgba(11, 17, 32, 0.88)',
-        backdropFilter: 'blur(10px)',
-        borderRadius: 8,
-        border: `1px solid ${isHighlighted ? theme.border : 'rgba(255, 255, 255, 0.08)'}`,
-        borderLeft: `4px solid ${theme.border}`,
-        boxShadow: isHighlighted ? `0 0 16px ${theme.glow}` : selected ? '0 0 12px rgba(255,255,255,0.2)' : '0 4px 12px rgba(0,0,0,0.5)',
-        padding: '8px 10px',
-        opacity: isDimmed ? 0.22 : 1,
-        filter: isDimmed ? 'grayscale(0.7)' : 'none',
-        transition: 'all 0.25s ease',
+        width: 210,
+        background: '#ffffff',
+        borderRadius: 14,
+        border: isHighlighted
+          ? `1.5px solid ${theme.accent}`
+          : selected
+            ? '1.5px solid #0071e3'
+            : '1px solid rgba(0, 0, 0, 0.09)',
+        boxShadow: isHighlighted
+          ? `0 8px 24px ${theme.accent}24, 0 2px 6px rgba(0,0,0,0.05)`
+          : '0 3px 12px rgba(0, 0, 0, 0.06)',
+        padding: '10px 12px',
+        opacity: isDimmed ? 0.25 : 1,
+        transition: 'all 0.2s ease',
         cursor: 'pointer',
       }}
     >
       <Handle
         type="target"
         position={Position.Left}
-        style={{
-          background: theme.border,
-          width: 7,
-          height: 7,
-          border: '2px solid #090d16',
-        }}
+        style={{ background: theme.accent, width: 8, height: 8, border: '2px solid #ffffff' }}
       />
 
-      {/* Header Badge */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-          <IconComponent size={12} color={theme.badgeColor} />
-          <span style={{ fontSize: '0.62rem', fontWeight: 800, color: theme.badgeColor, letterSpacing: 0.5 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <span
+            style={{
+              width: 20,
+              height: 20,
+              borderRadius: 6,
+              background: theme.bg,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Icon size={12} color={theme.accent} />
+          </span>
+          <span style={{ fontSize: '0.7rem', fontWeight: 600, color: '#6e6e73' }}>
             {theme.title}
           </span>
         </div>
         {data.line && (
-          <span className="mono" style={{ fontSize: '0.62rem', color: '#64748b' }}>
-            L:{data.line}
+          <span className="mono" style={{ fontSize: '0.68rem', color: '#86868b' }}>
+            Line {data.line}
           </span>
         )}
       </div>
 
-      {/* Label & Location */}
-      <div style={{ marginTop: 2 }}>
-        <div
-          className="mono"
-          style={{
-            fontSize: '0.82rem',
-            fontWeight: 700,
-            color: isSink ? '#fca5a5' : '#f8fafc',
-            whiteSpace: 'nowrap',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-          }}
-          title={data.label}
-        >
-          {data.label || 'Unknown'}
-        </div>
-        {data.location && (
-          <div
-            className="mono"
-            style={{
-              fontSize: '0.65rem',
-              color: '#64748b',
-              marginTop: 2,
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-            }}
-            title={data.location}
-          >
-            {data.location}
-          </div>
-        )}
+      <div
+        className="mono"
+        style={{
+          fontSize: '0.82rem',
+          fontWeight: 600,
+          color: '#1d1d1f',
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+        }}
+        title={data.label}
+      >
+        {data.label || data.entityId || 'Node'}
       </div>
 
       <Handle
         type="source"
         position={Position.Right}
-        style={{
-          background: theme.border,
-          width: 7,
-          height: 7,
-          border: '2px solid #090d16',
-        }}
+        style={{ background: theme.accent, width: 8, height: 8, border: '2px solid #ffffff' }}
       />
     </div>
   );

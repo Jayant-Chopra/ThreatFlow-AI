@@ -1,0 +1,51 @@
+{
+  "schemaVersion": "2.0",
+  "project": {
+    "name": "safe-demo"
+  },
+  "files": [
+    {
+      "path": "safe.js",
+      "language": "JavaScript",
+      "status": "PARSED"
+    },
+    {
+      "path": "broken.js",
+      "language": "JavaScript",
+      "status": "FAILED"
+    }
+  ],
+  "routes": [],
+  "functions": [],
+  "sources": [],
+  "sinks": [],
+  "variables": [],
+  "relationships": [],
+  "findings": [],
+  "diagnostics": [
+    {
+      "file": "broken.js",
+      "code": "PARSE_ERROR",
+      "message": "Unexpected token"
+    }
+  ],
+  "coverage": {
+    "status": "PARTIAL",
+    "enabledRuleIds": [
+      "SQL_INJECTION",
+      "COMMAND_INJECTION",
+      "CODE_EXECUTION",
+      "DISABLED_TLS_VERIFICATION"
+    ]
+  },
+  "summary": {
+    "filesAnalyzed": 1,
+    "routesFound": 0,
+    "functionsFound": 0,
+    "sourcesFound": 0,
+    "sinksFound": 0,
+    "variablesFound": 0,
+    "relationshipsFound": 0,
+    "findingsFound": 0
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "2.0",
+  "nodes": [],
+  "edges": [],
+  "attackPaths": [],
+  "standaloneFindingIds": [],
+  "unresolvedFindingIds": [],
+  "riskSummary": {
+    "severityCounts": {
+      "LOW": 0,
+      "MEDIUM": 0,
+      "HIGH": 0,
+      "CRITICAL": 0
+    },
+    "overallSeverity": null,
+    "findingCount": 0,
+    "attackPathCount": 0
+  },
+  "chokepoints": []
+}
