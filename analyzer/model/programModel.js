@@ -1,5 +1,7 @@
 const path = require('node:path');
 const traverse = require('@babel/traverse').default;
+const { LEGACY_OUTPUT_SCHEMA_VERSION } = require('../contracts/sharedContract');
+const { toLegacyFinding } = require('../output/findingBuilder');
 
 const { extractRoutes, getRouteContext } = require('../extractors/routeExtractor');
 const { extractFunctions, getFunctionContext } = require('../extractors/functionExtractor');
@@ -29,7 +31,7 @@ class ProgramModel {
 
   toOutput() {
     return {
-      schemaVersion: '1.0',
+      schemaVersion: LEGACY_OUTPUT_SCHEMA_VERSION,
       project: this.project,
       files: this.files,
       routes: this.routes,
@@ -38,7 +40,7 @@ class ProgramModel {
       sinks: this.sinks,
       variables: this.variables,
       relationships: this.relationships,
-      findings: this.findings,
+      findings: this.findings.map(toLegacyFinding),
       summary: {
         filesAnalyzed: this.files.length,
         routesFound: this.routes.length,

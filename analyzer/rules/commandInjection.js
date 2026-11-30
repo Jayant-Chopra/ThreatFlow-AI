@@ -1,6 +1,7 @@
 const { buildFindings } = require('../output/findingBuilder');
 const { resolveRouteIdForFlow } = require('../model/programModel');
 const { analyzeTaint } = require('../taint/taintAnalyzer');
+const { RULE_IDS } = require('./ruleMetadata');
 
 const COMMAND_SINK_NAMES = new Set(['exec', 'execSync', 'spawn', 'spawnSync']);
 
@@ -42,12 +43,14 @@ function collectCommandInjectionCandidates(programModel, taintResult = null) {
         continue;
       }
       findingKeys.add(key);
+      const path = commandArgument.paths.find((entry) => entry.sourceId === sourceId);
 
       candidates.push({
-        type: 'COMMAND_INJECTION',
+        type: RULE_IDS.COMMAND_INJECTION,
         severity: 'high',
         sourceId,
         sinkId: sink.id,
+        nodeIds: path && [sourceId, ...path.relationships.map(({ to }) => to)],
         routeId: resolveRouteIdForFlow(programModel, sourceId, sink.id),
         evidence: `Tainted HTTP input reaches ${sink.name} through ${describeCommandOperation(commandArgument)}.`
       });
