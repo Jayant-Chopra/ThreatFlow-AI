@@ -1,16 +1,16 @@
 const { buildFindings } = require('../output/findingBuilder');
-const { resolveRouteIdForFlow } = require('../model/programModel');
+const { resolveRouteIdsForFlow } = require('../model/programModel');
 const { analyzeTaint } = require('../taint/taintAnalyzer');
 const { RULE_IDS } = require('./ruleMetadata');
 
 const COMMAND_SINK_NAMES = new Set(['exec', 'execSync', 'spawn', 'spawnSync']);
 
-function describeCommandOperation(argumentTaint) {
-  if (argumentTaint.paths.some((path) => path.operations.includes('TEMPLATE_LITERAL'))) {
+function describeCommandOperation(operations = []) {
+  if (operations.includes('TEMPLATE_LITERAL')) {
     return 'a template literal command';
   }
 
-  if (argumentTaint.paths.some((path) => path.operations.includes('STRING_CONCATENATION'))) {
+  if (operations.includes('STRING_CONCATENATION')) {
     return 'string concatenation';
   }
 
@@ -45,14 +45,16 @@ function collectCommandInjectionCandidates(programModel, taintResult = null) {
       findingKeys.add(key);
       const path = commandArgument.paths.find((entry) => entry.sourceId === sourceId);
 
+      const routeIds = resolveRouteIdsForFlow(programModel, sourceId, sink.id);
       candidates.push({
         type: RULE_IDS.COMMAND_INJECTION,
         severity: 'high',
         sourceId,
         sinkId: sink.id,
         nodeIds: path && [sourceId, ...path.relationships.map(({ to }) => to)],
-        routeId: resolveRouteIdForFlow(programModel, sourceId, sink.id),
-        evidence: `Tainted HTTP input reaches ${sink.name} through ${describeCommandOperation(commandArgument)}.`
+        routeId: routeIds[0] ?? null,
+        routeIds,
+        evidence: `Tainted HTTP input reaches ${sink.name} through ${describeCommandOperation(path?.operations)}.`
       });
     }
   }

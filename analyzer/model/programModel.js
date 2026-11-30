@@ -1,7 +1,7 @@
 const path = require('node:path');
 const traverse = require('@babel/traverse').default;
-const { LEGACY_OUTPUT_SCHEMA_VERSION } = require('../contracts/sharedContract');
-const { toLegacyFinding } = require('../output/findingBuilder');
+const { FUNCTION_OWNERSHIP_TYPES } = require('../contracts/relationshipTypes');
+const { serializeAnalyzerOutput } = require('../output/serializeAnalyzerOutput');
 
 const { extractRoutes, getRouteContext } = require('../extractors/routeExtractor');
 const { extractFunctions, getFunctionContext } = require('../extractors/functionExtractor');
@@ -17,7 +17,8 @@ const COLLECTION_NAMES = [
   'sinks',
   'variables',
   'relationships',
-  'findings'
+  'findings',
+  'diagnostics'
 ];
 const modelContexts = new WeakMap();
 
@@ -29,27 +30,8 @@ class ProgramModel {
     }
   }
 
-  toOutput() {
-    return {
-      schemaVersion: LEGACY_OUTPUT_SCHEMA_VERSION,
-      project: this.project,
-      files: this.files,
-      routes: this.routes,
-      functions: this.functions,
-      sources: this.sources,
-      sinks: this.sinks,
-      variables: this.variables,
-      relationships: this.relationships,
-      findings: this.findings.map(toLegacyFinding),
-      summary: {
-        filesAnalyzed: this.files.length,
-        routesFound: this.routes.length,
-        functionsFound: this.functions.length,
-        sourcesFound: this.sources.length,
-        sinksFound: this.sinks.length,
-        findingsFound: this.findings.length
-      }
-    };
+  toOutput(enabledRuleIds = []) {
+    return serializeAnalyzerOutput(this, enabledRuleIds);
   }
 }
 
@@ -255,7 +237,18 @@ function buildProgramModel(parsedFiles, project = { name: 'unknown', path: '' })
 
   for (const parsedFile of parsedFiles) {
     if (parsedFile?.file) {
-      programModel.files.push({ path: parsedFile.file, language: 'JavaScript' });
+      programModel.files.push({
+        path: parsedFile.file,
+        language: 'JavaScript',
+        status: parsedFile.ast ? 'PARSED' : 'FAILED'
+      });
+      if (parsedFile.error) {
+        programModel.diagnostics.push({
+          file: parsedFile.file,
+          code: parsedFile.error.type,
+          message: parsedFile.error.message
+        });
+      }
     }
 
     const routes = extractRoutes(parsedFile, programModel.routes.length + 1);
@@ -285,9 +278,9 @@ function buildProgramModel(parsedFiles, project = { name: 'unknown', path: '' })
       if (sourceContext?.node) {
         sourceIdsByNode.set(sourceContext.node, source.id);
       }
-      const functionId = functionIdsByNode.get(sourceContext?.functionNode);
-      if (functionId) {
-        modelContext.entityFunctionIds.set(source.id, functionId);
+      source.functionId = functionIdsByNode.get(sourceContext?.functionNode) ?? null;
+      if (source.functionId) {
+        modelContext.entityFunctionIds.set(source.id, source.functionId);
       }
     }
 
@@ -296,9 +289,9 @@ function buildProgramModel(parsedFiles, project = { name: 'unknown', path: '' })
       if (sinkContext?.node) {
         sinkByNode.set(sinkContext.node, sink);
       }
-      const functionId = functionIdsByNode.get(sinkContext?.functionNode);
-      if (functionId) {
-        modelContext.entityFunctionIds.set(sink.id, functionId);
+      sink.functionId = functionIdsByNode.get(sinkContext?.functionNode) ?? null;
+      if (sink.functionId) {
+        modelContext.entityFunctionIds.set(sink.id, sink.functionId);
       }
     }
 
@@ -426,34 +419,34 @@ function buildProgramModel(parsedFiles, project = { name: 'unknown', path: '' })
     }
   }
 
+  for (const [collection, edgeType] of Object.entries(FUNCTION_OWNERSHIP_TYPES)) {
+    for (const entity of programModel[collection]) {
+      addRelationship(entity.functionId, entity.id, edgeType);
+    }
+  }
+
   modelContexts.set(programModel, modelContext);
   return programModel;
 }
 
-function resolveRouteIdForFlow(programModel, sourceId, sinkId) {
+function resolveRouteIdsForFlow(programModel, sourceId, sinkId) {
   const modelContext = getProgramModelContext(programModel);
   const sinkFunctionId = modelContext?.entityFunctionIds.get(sinkId);
-  if (!sinkFunctionId) {
-    return null;
+  const sourceFunctionId = modelContext?.entityFunctionIds.get(sourceId);
+  if (sinkFunctionId && sinkFunctionId === sourceFunctionId) {
+    return [...(modelContext.routeIdsByFunctionId.get(sinkFunctionId) ?? [])];
   }
+  return [];
+}
 
-  const sourceFunctionId = modelContext.entityFunctionIds.get(sourceId);
-  if (sourceFunctionId) {
-    const sourceRouteIds = modelContext.routeIdsByFunctionId.get(sourceFunctionId) ?? [];
-    const sinkRouteIds = modelContext.routeIdsByFunctionId.get(sinkFunctionId) ?? [];
-    const matchingRouteId = sinkRouteIds.find((routeId) => sourceRouteIds.includes(routeId));
-    if (!matchingRouteId) {
-      return null;
-    }
-    return matchingRouteId;
-  }
-
-  return modelContext.routeIdsByFunctionId.get(sinkFunctionId)?.[0] ?? null;
+function resolveRouteIdForFlow(programModel, sourceId, sinkId) {
+  return resolveRouteIdsForFlow(programModel, sourceId, sinkId)[0] ?? null;
 }
 
 module.exports = {
   ProgramModel,
   buildProgramModel,
   getProgramModelContext,
-  resolveRouteIdForFlow
+  resolveRouteIdForFlow,
+  resolveRouteIdsForFlow
 };

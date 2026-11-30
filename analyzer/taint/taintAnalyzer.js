@@ -1,6 +1,6 @@
 const { getProgramModelContext } = require('../model/programModel');
 
-const TAINT_RELATIONSHIP_TYPES = new Set(['ASSIGNMENT', 'VARIABLE_TO_VARIABLE', 'DATA_FLOW']);
+const { FLOW_RELATIONSHIP_TYPES } = require('../contracts/relationshipTypes');
 
 function compareRelationships(left, right) {
   return `${left.from}\u0000${left.to}\u0000${left.type}`.localeCompare(
@@ -12,7 +12,7 @@ function buildIncomingRelationships(programModel) {
   const incoming = new Map();
 
   for (const relationship of programModel.relationships) {
-    if (!TAINT_RELATIONSHIP_TYPES.has(relationship.type)) {
+    if (!FLOW_RELATIONSHIP_TYPES.has(relationship.type)) {
       continue;
     }
 

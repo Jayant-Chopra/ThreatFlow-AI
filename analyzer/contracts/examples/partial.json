@@ -1,0 +1,126 @@
+{
+  "schemaVersion": "2.0",
+  "project": {
+    "name": "pipeline-malformed"
+  },
+  "files": [
+    {
+      "path": "broken.js",
+      "language": "JavaScript",
+      "status": "FAILED"
+    },
+    {
+      "path": "valid.js",
+      "language": "JavaScript",
+      "status": "PARSED"
+    }
+  ],
+  "routes": [],
+  "functions": [],
+  "sources": [
+    {
+      "id": "source_001",
+      "type": "HTTP_INPUT",
+      "expression": "req.query.id",
+      "file": "valid.js",
+      "line": 1,
+      "functionId": null
+    }
+  ],
+  "sinks": [
+    {
+      "id": "sink_001",
+      "type": "DATABASE",
+      "name": "db.query",
+      "file": "valid.js",
+      "line": 3,
+      "functionId": null
+    }
+  ],
+  "variables": [
+    {
+      "id": "var_001",
+      "name": "id",
+      "file": "valid.js",
+      "line": 1
+    },
+    {
+      "id": "var_002",
+      "name": "query",
+      "file": "valid.js",
+      "line": 2
+    }
+  ],
+  "relationships": [
+    {
+      "from": "source_001",
+      "to": "var_001",
+      "type": "ASSIGNMENT"
+    },
+    {
+      "from": "var_001",
+      "to": "var_002",
+      "type": "VARIABLE_TO_VARIABLE"
+    },
+    {
+      "from": "var_002",
+      "to": "sink_001",
+      "type": "DATA_FLOW"
+    }
+  ],
+  "findings": [
+    {
+      "id": "finding_001",
+      "type": "SQL_INJECTION",
+      "severity": "HIGH",
+      "title": "Potential SQL Injection",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-89"
+      ],
+      "detectionMethod": "TAINT",
+      "file": "valid.js",
+      "line": 3,
+      "source": "req.query.id",
+      "sink": "db.query",
+      "route": null,
+      "routeIds": [],
+      "flow": {
+        "sourceId": "source_001",
+        "sinkId": "sink_001",
+        "nodeIds": [
+          "source_001",
+          "var_001",
+          "var_002",
+          "sink_001"
+        ]
+      },
+      "evidence": "Tainted HTTP input reaches a database query through string concatenation."
+    }
+  ],
+  "diagnostics": [
+    {
+      "file": "broken.js",
+      "code": "PARSE_ERROR",
+      "message": "JavaScript parsing failed at line 1, column 16."
+    }
+  ],
+  "coverage": {
+    "status": "PARTIAL",
+    "enabledRuleIds": [
+      "SQL_INJECTION",
+      "COMMAND_INJECTION",
+      "CODE_EXECUTION"
+    ]
+  },
+  "summary": {
+    "filesAnalyzed": 1,
+    "routesFound": 0,
+    "functionsFound": 0,
+    "sourcesFound": 1,
+    "sinksFound": 1,
+    "variablesFound": 2,
+    "relationshipsFound": 3,
+    "findingsFound": 1
+  }
+}

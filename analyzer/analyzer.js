@@ -8,20 +8,23 @@ const { buildInternalFindings } = require('./output/findingBuilder');
 const { collectSqlInjectionCandidates } = require('./rules/sqlInjection');
 const { collectCommandInjectionCandidates } = require('./rules/commandInjection');
 const { collectCodeExecutionCandidates } = require('./rules/codeExecution');
+const { RULE_IDS } = require('./rules/ruleMetadata');
+
+const activeRules = [
+  [RULE_IDS.SQL_INJECTION, collectSqlInjectionCandidates],
+  [RULE_IDS.COMMAND_INJECTION, collectCommandInjectionCandidates],
+  [RULE_IDS.CODE_EXECUTION, collectCodeExecutionCandidates]
+];
 
 function buildProjectIdentity(scanResult) {
   return {
-    name: path.basename(scanResult.projectPath),
+    name: path.basename(scanResult.projectPath) || scanResult.projectPath.replace(/[\\/]+$/, '') || '/',
     path: scanResult.projectPath
   };
 }
 
 function collectFindingCandidates(programModel, taintResult) {
-  return [
-    ...collectSqlInjectionCandidates(programModel, taintResult),
-    ...collectCommandInjectionCandidates(programModel, taintResult),
-    ...collectCodeExecutionCandidates(programModel, taintResult)
-  ];
+  return activeRules.flatMap(([, collect]) => collect(programModel, taintResult));
 }
 
 function analyzeProjectWithDiagnostics(projectPath, workingDirectory = process.cwd()) {
@@ -35,7 +38,7 @@ function analyzeProjectWithDiagnostics(projectPath, workingDirectory = process.c
   );
 
   return {
-    output: programModel.toOutput(),
+    output: programModel.toOutput(activeRules.map(([id]) => id)),
     parseErrors: parsedFiles
       .filter((parsedFile) => parsedFile.error)
       .map((parsedFile) => ({ file: parsedFile.file, error: parsedFile.error }))

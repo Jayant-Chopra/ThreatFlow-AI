@@ -1,4 +1,5 @@
 const { RULE_IDS, getRegisteredRuleMetadata } = require('../rules/ruleMetadata');
+const { FLOW_RELATIONSHIP_TYPES } = require('../contracts/relationshipTypes');
 
 function buildOutput(programModel) {
   return programModel.toOutput();
@@ -12,7 +13,6 @@ const FINDING_TYPES = Object.freeze({
 const TYPE_ALIASES = Object.freeze({ DANGEROUS_CODE_EXECUTION: RULE_IDS.CODE_EXECUTION });
 const SEVERITIES = new Set(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']);
 const CONFIDENCES = new Set(['LOW', 'MEDIUM', 'HIGH']);
-const FLOW_EDGES = new Set(['ASSIGNMENT', 'VARIABLE_TO_VARIABLE', 'DATA_FLOW']);
 
 function formatFindingId(index) {
   return `finding_${String(index).padStart(3, '0')}`;
@@ -102,7 +102,7 @@ function buildInternalFindings(programModel, candidates, startIndex = 1) {
   const functionIds = new Set(programModel.functions.map(({ id }) => id));
   const files = new Set(programModel.files.map(({ path }) => path));
   const flowNodes = new Set([...sourcesById.keys(), ...sinksById.keys(), ...programModel.variables.map(({ id }) => id)]);
-  const flowEdges = new Set(programModel.relationships.filter(({ type }) => FLOW_EDGES.has(type))
+  const flowEdges = new Set(programModel.relationships.filter(({ type }) => FLOW_RELATIONSHIP_TYPES.has(type))
     .map(({ from, to }) => JSON.stringify([from, to])));
   const findings = [];
   const findingKeys = new Set();
@@ -141,7 +141,10 @@ function buildInternalFindings(programModel, candidates, startIndex = 1) {
         (candidate.line !== undefined && candidate.line !== line)) {
       throw new Error('Finding location must reference a Program Model file and a positive line.');
     }
-    const functionId = candidate.functionId ?? null;
+    const functionId = sink ? (sink.functionId ?? null) : (candidate.functionId ?? null);
+    if (sink && candidate.functionId != null && candidate.functionId !== functionId) {
+      throw new Error('Finding functionId must match the sink owner.');
+    }
     if (functionId !== null && !functionIds.has(functionId)) {
       throw new Error(`Finding references unknown function: ${functionId}`);
     }
@@ -174,6 +177,7 @@ function buildInternalFindings(programModel, candidates, startIndex = 1) {
       source: source?.expression ?? null,
       sink: sink?.name ?? null,
       route: routeIds.length === 1 ? resolveRoute(routeIds[0], routesById) : null,
+      legacyRoute: candidate.routeId == null ? undefined : resolveRoute(candidate.routeId, routesById),
       routeIds,
       functionId,
       flow,
@@ -184,8 +188,8 @@ function buildInternalFindings(programModel, candidates, startIndex = 1) {
   return findings;
 }
 
-function toLegacyFinding({ id, type, severity, title, file, line, source, sink, route, evidence }) {
-  return { id, type, severity, title, file, line, source, sink, route, evidence };
+function toLegacyFinding({ id, type, severity, title, file, line, source, sink, route, evidence, legacyRoute = route }) {
+  return { id, type, severity, title, file, line, source, sink, route: legacyRoute, evidence };
 }
 
 function buildFindings(programModel, candidates, startIndex = 1) {

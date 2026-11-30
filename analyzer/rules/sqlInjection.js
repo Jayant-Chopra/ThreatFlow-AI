@@ -1,5 +1,5 @@
 const { buildFindings } = require('../output/findingBuilder');
-const { resolveRouteIdForFlow } = require('../model/programModel');
+const { resolveRouteIdsForFlow } = require('../model/programModel');
 const { analyzeTaint } = require('../taint/taintAnalyzer');
 const { RULE_IDS } = require('./ruleMetadata');
 
@@ -51,13 +51,15 @@ function collectSqlInjectionCandidates(programModel, taintResult = null) {
       }
       findingKeys.add(key);
 
+      const routeIds = resolveRouteIdsForFlow(programModel, path.sourceId, sink.id);
       candidates.push({
         type: RULE_IDS.SQL_INJECTION,
         severity: 'high',
         sourceId: path.sourceId,
         sinkId: sink.id,
         nodeIds: [path.sourceId, ...path.relationships.map(({ to }) => to)],
-        routeId: resolveRouteIdForFlow(programModel, path.sourceId, sink.id),
+        routeId: routeIds[0] ?? null,
+        routeIds,
         evidence: `Tainted HTTP input reaches a database query through ${describeUnsafeOperation(path)}.`
       });
     }

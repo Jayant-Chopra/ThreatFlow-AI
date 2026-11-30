@@ -1,5 +1,6 @@
 const Ajv2020 = require('ajv/dist/2020').default;
 const { TARGET_OUTPUT_SCHEMA_VERSION, readContractJson } = require('./sharedContract');
+const { validateAnalyzerReferences } = require('./validateAnalyzerReferences');
 
 let validate;
 
@@ -12,7 +13,10 @@ function validateAnalyzerOutput(output) {
     validate = new Ajv2020({ allErrors: true, strict: true }).compile(schema);
   }
 
-  const valid = validate(output);
+  if (validate(output)) {
+    const errors = validateAnalyzerReferences(output);
+    return { valid: errors.length === 0, errors };
+  }
   const errors = (validate.errors ?? []).map(({ instancePath, schemaPath, keyword, message, params }) => ({
     instancePath,
     schemaPath,
@@ -20,7 +24,7 @@ function validateAnalyzerOutput(output) {
     message,
     params
   }));
-  return { valid, errors };
+  return { valid: false, errors };
 }
 
 module.exports = { validateAnalyzerOutput };

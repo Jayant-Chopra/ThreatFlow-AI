@@ -47,6 +47,17 @@ test('reports template-literal commands', () => {
   assert.match(findings[0].evidence, /template literal command/);
 });
 
+test('reports only the operations on the selected flow for each command source', () => {
+  const { findings } = evaluate([
+    'const formatted = `prefix ${req.query.first}`;',
+    'const plain = req.query.second;',
+    'exec(flag ? formatted : plain);'
+  ].join('\n'));
+  assert.equal(findings.length, 2);
+  assert.match(findings.find(({ source }) => source === 'req.query.first').evidence, /template literal command/);
+  assert.match(findings.find(({ source }) => source === 'req.query.second').evidence, /tainted command argument/);
+});
+
 test('reports execSync command injection', () => {
   const { findings } = evaluate('const command = req.body.command; execSync(command);');
   assert.equal(findings.length, 1);

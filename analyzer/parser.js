@@ -17,7 +17,9 @@ function normalizeFilePath(filePath) {
 function buildParseError(file, source, error) {
   const parseError = {
     type: 'PARSE_ERROR',
-    message: error.message
+    message: error.loc
+      ? `JavaScript parsing failed at line ${error.loc.line}, column ${error.loc.column + 1}.`
+      : 'JavaScript parsing failed.'
   };
 
   if (error.loc) {
@@ -51,12 +53,12 @@ function parseFile(filePath, displayPath = filePath) {
 
   try {
     source = fs.readFileSync(filePath, 'utf8');
-  } catch (error) {
+  } catch {
     return {
       file: normalizedFile,
       error: {
         type: 'READ_ERROR',
-        message: error.message
+        message: 'Unable to read the JavaScript file.'
       }
     };
   }

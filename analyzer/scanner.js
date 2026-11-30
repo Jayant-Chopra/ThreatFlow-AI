@@ -85,8 +85,8 @@ function main(argumentsList = process.argv.slice(2)) {
     process.stdout.write(`${JSON.stringify(result.output, null, 2)}\n`);
 
     if (verbose) {
-      for (const parseError of result.parseErrors) {
-        process.stderr.write(`${parseError.file}: ${parseError.error.type}: ${parseError.error.message}\n`);
+      for (const { file, code, message } of result.output.diagnostics) {
+        process.stderr.write(`${file}: ${code}: ${message}\n`);
       }
     }
   } catch (error) {

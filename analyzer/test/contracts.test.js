@@ -26,12 +26,12 @@ test('reports actionable errors without mutating analyzer output', () => {
   assert.deepEqual(fixture, original);
 });
 
-test('legacy scans keep version 1.0 and are rejected by the target validator', () => {
+test('live scans validate and a legacy version label is rejected', () => {
   const output = analyzeProject(require('node:path').join(__dirname, 'fixtures/pipeline-vulnerable'));
-  assert.equal(output.schemaVersion, LEGACY_OUTPUT_SCHEMA_VERSION);
-  assert.equal(output.schemaVersion, '1.0');
+  assert.equal(output.schemaVersion, '2.0');
   assert.deepEqual(output.findings.map(({ type }) => type), IMPLEMENTED_RULE_IDS);
-  const result = validateAnalyzerOutput(output);
+  assert.deepEqual(validateAnalyzerOutput(output), { valid: true, errors: [] });
+  const result = validateAnalyzerOutput({ ...output, schemaVersion: LEGACY_OUTPUT_SCHEMA_VERSION });
   assert.equal(result.valid, false);
   assert.ok(result.errors.some(({ instancePath, keyword }) =>
     instancePath === '/schemaVersion' && keyword === 'const'));

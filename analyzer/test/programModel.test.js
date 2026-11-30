@@ -115,8 +115,18 @@ test('serializes external output without AST nodes while retaining AST-free rule
     sinkDetails: [...getProgramModelContext(model).sinkDetails],
     variableValues: [...getProgramModelContext(model).variableValues]
   });
-  assert.equal(JSON.parse(serialized).schemaVersion, '1.0');
+  assert.equal(JSON.parse(serialized).schemaVersion, '2.0');
   assert.equal(serialized.includes('CallExpression'), false);
   assert.equal(contextSerialized.includes('CallExpression'), false);
   assert.equal(Object.hasOwn(output, 'ast'), false);
+});
+
+test('refuses to serialize structurally or semantically invalid analyzer output', () => {
+  const model = buildFixtureModel();
+  const originalStatus = model.files[0].status;
+  model.files[0].status = 'UNKNOWN';
+  assert.throws(() => model.toOutput(), /Invalid analyzer output: .*\/files\/0\/status/);
+  model.files[0].status = originalStatus;
+  model.relationships.push({ from: 'missing_source', to: model.sinks[0].id, type: 'DATA_FLOW' });
+  assert.throws(() => model.toOutput(), /Invalid analyzer output: .*\/relationships\/\d+\/from/);
 });
