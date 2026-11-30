@@ -3,51 +3,50 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { scoreAttackPath, scoreAllPaths, categorizeRiskLevel } = require('../src/riskScorer');
+const { scoreAllPaths } = require('../src/riskScorer');
 
-function createPathCandidate(id, vulnerabilityType, routeResolved, sourceType = 'HTTP_INPUT') {
-  return { id, vulnerabilityType, routeResolved, source: { type: sourceType } };
-}
-
-test('score = impact x exposure, using only the documented table', () => {
-  const cases = [
-    ['CODE_EXECUTION', true, 9, 'CRITICAL'],
-    ['COMMAND_INJECTION', true, 9, 'CRITICAL'],
-    ['SQL_INJECTION', true, 6, 'HIGH'],
-    ['CODE_EXECUTION', false, 6, 'HIGH'],
-    ['SQL_INJECTION', false, 4, 'MEDIUM'],
-    ['UNKNOWN_TYPE', true, 3, 'MEDIUM']
+test('paths are sorted deterministically by severity then ID, and findings counted once', () => {
+  const paths = [
+    { id: 'path_002', findingId: 'f2', routeId: null, nodeIds: ['s1', 'k1', 'f2'], edgeIds: ['e1', 'e2'], severity: 'HIGH' },
+    { id: 'path_003', findingId: 'f3', routeId: null, nodeIds: ['s1', 'k2', 'f3'], edgeIds: ['e3', 'e4'], severity: 'CRITICAL' },
+    { id: 'path_001', findingId: 'f1', routeId: null, nodeIds: ['s1', 'k3', 'f1'], edgeIds: ['e5', 'e6'], severity: 'HIGH' }
   ];
-  for (const [type, routeResolved, score, level] of cases) {
-    const scored = scoreAttackPath(createPathCandidate('P', type, routeResolved));
-    assert.equal(scored.riskScore, score, `${type} route=${routeResolved}`);
-    assert.equal(scored.riskLevel, level, `${type} route=${routeResolved}`);
-    assert.equal(scored.riskMetrics.score, scored.riskMetrics.impact * scored.riskMetrics.exposure);
-  }
+  const allFindings = [
+    { id: 'f1', severity: 'HIGH' },
+    { id: 'f2', severity: 'HIGH' },
+    { id: 'f3', severity: 'CRITICAL' },
+    { id: 'f4', severity: 'LOW' } // e.g. standalone finding with no attack path
+  ];
+
+  const { sortedPaths, summary } = scoreAllPaths(paths, allFindings);
+  assert.deepEqual(sortedPaths.map((p) => p.id), ['path_003', 'path_001', 'path_002']);
+  assert.deepEqual(summary, {
+    severityCounts: { LOW: 1, MEDIUM: 0, HIGH: 2, CRITICAL: 1 },
+    overallSeverity: 'CRITICAL',
+    findingCount: 4,
+    attackPathCount: 3
+  });
 });
 
-test('non-HTTP input without a route gets the lowest exposure', () => {
-  assert.equal(scoreAttackPath(createPathCandidate('P', 'SQL_INJECTION', false, 'OTHER')).riskScore, 2);
+test('multiple paths for one finding count finding once in riskSummary', () => {
+  const paths = [
+    { id: 'path_001', findingId: 'f1', routeId: 'r1', nodeIds: ['r1', 'f1'], edgeIds: ['e1'], severity: 'HIGH' },
+    { id: 'path_002', findingId: 'f1', routeId: 'r2', nodeIds: ['r2', 'f1'], edgeIds: ['e2'], severity: 'HIGH' }
+  ];
+  const { summary } = scoreAllPaths(paths, [{ id: 'f1', severity: 'HIGH' }]);
+  assert.equal(summary.findingCount, 1);
+  assert.equal(summary.attackPathCount, 2);
+  assert.equal(summary.severityCounts.HIGH, 1);
+  assert.equal(summary.overallSeverity, 'HIGH');
 });
 
-test('level boundaries', () => {
-  assert.equal(categorizeRiskLevel(9), 'CRITICAL');
-  assert.equal(categorizeRiskLevel(6), 'HIGH');
-  assert.equal(categorizeRiskLevel(3), 'MEDIUM');
-  assert.equal(categorizeRiskLevel(2), 'LOW');
-});
-
-test('paths are sorted by score, ties by ID, and summarized', () => {
-  const { scoredPaths, summary } = scoreAllPaths([
-    createPathCandidate('PATH-001', 'SQL_INJECTION', true),
-    createPathCandidate('PATH-003', 'CODE_EXECUTION', true),
-    createPathCandidate('PATH-002', 'COMMAND_INJECTION', true)
-  ]);
-  assert.deepEqual(scoredPaths.map((p) => p.id), ['PATH-002', 'PATH-003', 'PATH-001']);
-  assert.deepEqual(summary.distribution, { critical: 2, high: 1, medium: 0, low: 0 });
-  assert.equal(summary.overallPosture, 'CRITICAL');
-});
-
-test('no paths gives posture NONE', () => {
-  assert.equal(scoreAllPaths([]).summary.overallPosture, 'NONE');
+test('zero findings produces null overallSeverity and zero counts', () => {
+  const { sortedPaths, summary } = scoreAllPaths([], []);
+  assert.deepEqual(sortedPaths, []);
+  assert.deepEqual(summary, {
+    severityCounts: { LOW: 0, MEDIUM: 0, HIGH: 0, CRITICAL: 0 },
+    overallSeverity: null,
+    findingCount: 0,
+    attackPathCount: 0
+  });
 });

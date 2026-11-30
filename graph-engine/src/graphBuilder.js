@@ -1,17 +1,18 @@
 /**
  * @file graphBuilder.js
- * @description Builds the attack-graph model from ThreatFlow analyzer output (schema 1.0).
+ * @description Builds the attack-graph model from ThreatFlow analyzer output (schema 2.0).
  *
- * Contract rules followed (see docs/FINAL_OUTPUT_SCHEMA.md):
- * - Entities are joined only by their IDs, never by display names.
+ * Contract rules followed:
+ * - Entities are joined strictly by their IDs, never by display names or file/line proximity.
  * - Null values from the analyzer (e.g. a dynamic route path) are preserved, never invented.
+ * - Nodes and edges strictly conform to graph.schema.json (no extra properties).
  *
  * @author Ravish Gupta <ravishgupta071@gmail.com>
  */
 
 'use strict';
 
-const SUPPORTED_SCHEMA_VERSION = '1.0';
+const SUPPORTED_SCHEMA_VERSION = '2.0';
 
 /** Analyzer collections that become graph nodes, with their entity category. */
 const ENTITY_COLLECTIONS = [
@@ -22,20 +23,21 @@ const ENTITY_COLLECTIONS = [
   ['sinks', 'SINK']
 ];
 
-/** React Flow node `type` per entity category. */
+/** React Flow node `type` per entity category (schema 2.0). */
 const NODE_TYPES = {
-  ROUTE: 'routeNode',
-  FUNCTION: 'functionNode',
-  SOURCE: 'sourceNode',
-  VARIABLE: 'variableNode',
-  SINK: 'sinkNode'
+  ROUTE: 'route',
+  FUNCTION: 'function',
+  SOURCE: 'source',
+  VARIABLE: 'variable',
+  SINK: 'sink',
+  FINDING: 'finding'
 };
 
-/** Relationship types that carry user data from a source towards a sink. */
+/** Relationship types that carry tainted data from a source towards a sink. */
 const DATA_FLOW_TYPES = new Set(['ASSIGNMENT', 'VARIABLE_TO_VARIABLE', 'DATA_FLOW']);
 
 /**
- * Validates analyzer output against the schema 1.0 shape this engine relies on.
+ * Validates analyzer output against the schema 2.0 shape this engine relies on.
  * @param {Object} analyzerOutput
  * @returns {true}
  * @throws {Error} when the input cannot be safely consumed
@@ -63,17 +65,18 @@ function validateSchema(analyzerOutput) {
 
 /**
  * Builds an ID -> entity map. Each entity gets an `entityCategory` field.
+ * Also validates finding IDs do not duplicate or collide with entity IDs.
  * @param {Object} analyzerOutput
  * @returns {Map<string, Object>}
- * @throws {Error} on a missing or duplicate entity ID
+ * @throws {Error} on a missing or duplicate ID
  */
 function buildEntityMap(analyzerOutput) {
   const entityMap = new Map();
 
   for (const [field, category] of ENTITY_COLLECTIONS) {
     for (const entity of analyzerOutput[field]) {
-      if (!entity || typeof entity.id !== 'string') {
-        throw new Error(`Invalid "${field}" entry: every entity needs a string "id".`);
+      if (!entity || typeof entity.id !== 'string' || entity.id.length === 0) {
+        throw new Error(`Invalid "${field}" entry: every entity needs a non-empty string "id".`);
       }
       if (entityMap.has(entity.id)) {
         throw new Error(`Duplicate entity id "${entity.id}" in analyzer output.`);
@@ -82,11 +85,22 @@ function buildEntityMap(analyzerOutput) {
     }
   }
 
+  const seenFindings = new Set();
+  for (const finding of analyzerOutput.findings) {
+    if (!finding || typeof finding.id !== 'string' || finding.id.length === 0) {
+      throw new Error('Invalid "findings" entry: every finding needs a non-empty string "id".');
+    }
+    if (seenFindings.has(finding.id) || entityMap.has(finding.id)) {
+      throw new Error(`Duplicate finding id "${finding.id}" in analyzer output.`);
+    }
+    seenFindings.add(finding.id);
+  }
+
   return entityMap;
 }
 
 /**
- * Builds forward/reverse adjacency lists from analyzer relationships.
+ * Builds forward/reverse adjacency lists and an edge lookup map from analyzer relationships.
  * Relationships whose endpoints do not exist are dropped and reported.
  * @param {Map<string, Object>} entityMap
  * @param {Array<Object>} relationships
@@ -110,19 +124,20 @@ function buildAdjacency(entityMap, relationships) {
     }
 
     const key = `${rel.from}|${rel.to}|${rel.type}`;
-    if (seen.has(key)) continue; // identical duplicate relationship
+    if (seen.has(key)) continue;
     seen.add(key);
 
-    forward.get(rel.from).push({ id: rel.to, type: rel.type });
-    reverse.get(rel.to).push({ id: rel.from, type: rel.type });
-    validRelationships.push({ from: rel.from, to: rel.to, type: rel.type });
+    const edgeId = `edge_${rel.from}_${rel.to}_${rel.type}`;
+    forward.get(rel.from).push({ id: rel.to, type: rel.type, edgeId });
+    reverse.get(rel.to).push({ id: rel.from, type: rel.type, edgeId });
+    validRelationships.push({ id: edgeId, from: rel.from, to: rel.to, type: rel.type });
   }
 
   return { forward, reverse, validRelationships, droppedRelationships };
 }
 
 /**
- * Human-readable label and badge for an entity. Uses analyzer values as-is.
+ * Human-readable label for an entity. Uses analyzer values as-is.
  * @param {Object} entity
  * @returns {{ label: string, badge: string }}
  */
@@ -134,7 +149,7 @@ function describeEntity(entity) {
         badge: 'ROUTE'
       };
     case 'FUNCTION':
-      return { label: entity.name ? `${entity.name}()` : '(anonymous function)', badge: 'FUNCTION' };
+      return { label: entity.name ? `${entity.name}()` : 'Anonymous handler', badge: 'FUNCTION' };
     case 'SOURCE':
       return { label: entity.expression, badge: entity.type };
     case 'VARIABLE':
@@ -157,7 +172,8 @@ function formatLocation(entity) {
 }
 
 /**
- * Builds React Flow nodes. Attack-path flags are filled in later by index.js.
+ * Builds React Flow entity nodes (schema 2.0).
+ * Strictly contains: id, type, data { label, entityId, severity }, position.
  * @param {Map<string, Object>} entityMap
  * @returns {Array<Object>}
  */
@@ -165,26 +181,17 @@ function buildNodes(entityMap) {
   const nodes = [];
 
   for (const entity of entityMap.values()) {
-    const { entityCategory, ...raw } = entity;
-    const { label, badge } = describeEntity(entity);
+    const { label } = describeEntity(entity);
 
     nodes.push({
       id: entity.id,
-      type: NODE_TYPES[entityCategory],
-      position: { x: 0, y: 0 }, // set by layoutEngine
+      type: NODE_TYPES[entity.entityCategory],
       data: {
         label,
-        badge,
-        category: entityCategory,
-        file: entity.file ?? null,
-        line: entity.line ?? null,
-        location: formatLocation(entity),
-        onAttackPath: false,
-        isVulnerable: false,
-        pathIds: [],
-        findingIds: [],
-        entity: raw
-      }
+        entityId: entity.id,
+        severity: null
+      },
+      position: { x: 0, y: 0 }
     });
   }
 
@@ -192,47 +199,70 @@ function buildNodes(entityMap) {
 }
 
 /**
- * Short edge label per relationship type.
- * @param {string} relationshipType
- * @returns {string}
+ * Builds Finding nodes — one per finding — for schema 2.0.
+ * @param {Array<Object>} findings
+ * @returns {Array<Object>}
  */
-function formatEdgeLabel(relationshipType) {
-  switch (relationshipType) {
-    case 'ROUTE_TO_FUNCTION': return 'handled by';
-    case 'ASSIGNMENT': return 'assigned to';
-    case 'VARIABLE_TO_VARIABLE': return 'propagates to';
-    case 'DATA_FLOW': return 'flows into';
-    case 'FUNCTION_CALL': return 'calls';
-    case 'HANDLER_READS_SOURCE': return 'reads input';
-    case 'ROUTE_REACHES_SOURCE': return 'reaches input';
-    default: return String(relationshipType).toLowerCase().replace(/_/g, ' ');
-  }
+function buildFindingNodes(findings) {
+  return findings.map((finding) => ({
+    id: finding.id,
+    type: NODE_TYPES.FINDING,
+    data: {
+      label: finding.title || finding.type,
+      entityId: finding.id,
+      severity: finding.severity ?? null
+    },
+    position: { x: 0, y: 0 }
+  }));
 }
 
 /**
- * Builds React Flow edges from validated analyzer relationships.
+ * Builds React Flow edges from validated analyzer relationships (schema 2.0).
+ * Strictly contains: id, source, target, type: "default", data: { relationshipType }.
  * @param {Array<Object>} validRelationships
  * @returns {Array<Object>}
  */
 function buildEdges(validRelationships) {
   return validRelationships.map((rel) => ({
-    id: `edge_${rel.from}_${rel.to}_${rel.type}`,
+    id: rel.id,
     source: rel.from,
     target: rel.to,
-    type: 'smoothstep',
-    animated: false,
-    label: formatEdgeLabel(rel.type),
+    type: 'default',
     data: {
-      relationshipType: rel.type,
-      derived: false,
-      onAttackPath: false,
-      pathIds: []
+      relationshipType: rel.type
     }
   }));
 }
 
 /**
- * Builds the base graph model used by the rest of the engine.
+ * Builds SINK_TO_FINDING edges using explicit finding.flow.sinkId only.
+ * Never guesses sink links by file/line proximity.
+ * @param {Array<Object>} findings
+ * @param {Map<string, Object>} entityMap
+ * @returns {Array<Object>}
+ */
+function buildFindingEdges(findings, entityMap) {
+  const edges = [];
+  for (const finding of findings) {
+    const sinkId = finding.flow && typeof finding.flow === 'object' ? finding.flow.sinkId : null;
+    if (typeof sinkId === 'string' && entityMap.has(sinkId)) {
+      const sinkEntity = entityMap.get(sinkId);
+      if (sinkEntity.entityCategory === 'SINK') {
+        edges.push({
+          id: `edge_${sinkId}_${finding.id}_SINK_TO_FINDING`,
+          source: sinkId,
+          target: finding.id,
+          type: 'default',
+          data: { relationshipType: 'SINK_TO_FINDING' }
+        });
+      }
+    }
+  }
+  return edges;
+}
+
+/**
+ * Builds the base graph model used by the rest of the engine (schema 2.0).
  * @param {Object} analyzerOutput
  */
 function buildGraphModel(analyzerOutput) {
@@ -241,13 +271,25 @@ function buildGraphModel(analyzerOutput) {
   const entityMap = buildEntityMap(analyzerOutput);
   const adjacency = buildAdjacency(entityMap, analyzerOutput.relationships);
 
+  const entityNodes = buildNodes(entityMap);
+  const findingNodes = buildFindingNodes(analyzerOutput.findings);
+  const entityEdges = buildEdges(adjacency.validRelationships);
+  const findingEdges = buildFindingEdges(analyzerOutput.findings, entityMap);
+
+  const allEdges = [...entityEdges, ...findingEdges];
+  const edgeIndex = new Map();
+  for (const edge of allEdges) {
+    const key = `${edge.source}|${edge.target}|${edge.data.relationshipType}`;
+    edgeIndex.set(key, edge.id);
+  }
+
   return {
-    project: analyzerOutput.project ?? null,
     analyzerSchemaVersion: analyzerOutput.schemaVersion,
     entityMap,
     adjacency,
-    nodes: buildNodes(entityMap),
-    edges: buildEdges(adjacency.validRelationships),
+    edgeIndex,
+    nodes: [...entityNodes, ...findingNodes],
+    edges: allEdges,
     findings: analyzerOutput.findings,
     diagnostics: {
       droppedRelationships: adjacency.droppedRelationships.length
@@ -263,9 +305,10 @@ module.exports = {
   buildEntityMap,
   buildAdjacency,
   buildNodes,
+  buildFindingNodes,
   buildEdges,
+  buildFindingEdges,
   buildGraphModel,
   describeEntity,
-  formatLocation,
-  formatEdgeLabel
+  formatLocation
 };

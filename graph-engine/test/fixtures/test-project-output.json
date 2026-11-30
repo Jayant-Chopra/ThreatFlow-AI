@@ -1,25 +1,28 @@
 {
-  "schemaVersion": "1.0",
+  "schemaVersion": "2.0",
   "project": {
-    "name": "test-project",
-    "path": "analyzer/test-project"
+    "name": "test-project"
   },
   "files": [
     {
       "path": "app.js",
-      "language": "JavaScript"
+      "language": "JavaScript",
+      "status": "PARSED"
     },
     {
       "path": "controllers/userController.js",
-      "language": "JavaScript"
+      "language": "JavaScript",
+      "status": "PARSED"
     },
     {
       "path": "routes/userRoutes.js",
-      "language": "JavaScript"
+      "language": "JavaScript",
+      "status": "PARSED"
     },
     {
       "path": "safe/safeExamples.js",
-      "language": "JavaScript"
+      "language": "JavaScript",
+      "status": "PARSED"
     }
   ],
   "routes": [
@@ -178,42 +181,48 @@
       "type": "HTTP_INPUT",
       "expression": "req.query.id",
       "file": "controllers/userController.js",
-      "line": 12
+      "line": 12,
+      "functionId": "func_005"
     },
     {
       "id": "source_002",
       "type": "HTTP_INPUT",
       "expression": "req.query.host",
       "file": "controllers/userController.js",
-      "line": 19
+      "line": 19,
+      "functionId": "func_006"
     },
     {
       "id": "source_003",
       "type": "HTTP_INPUT",
       "expression": "req.body.code",
       "file": "controllers/userController.js",
-      "line": 26
+      "line": 26,
+      "functionId": "func_007"
     },
     {
       "id": "source_004",
       "type": "HTTP_INPUT",
       "expression": "req.query.id",
       "file": "safe/safeExamples.js",
-      "line": 16
+      "line": 16,
+      "functionId": "func_012"
     },
     {
       "id": "source_005",
       "type": "HTTP_INPUT",
       "expression": "req.query.label",
       "file": "safe/safeExamples.js",
-      "line": 27
+      "line": 27,
+      "functionId": "func_014"
     },
     {
       "id": "source_006",
       "type": "HTTP_INPUT",
       "expression": "req.query.value",
       "file": "safe/safeExamples.js",
-      "line": 33
+      "line": 33,
+      "functionId": "func_015"
     }
   ],
   "sinks": [
@@ -222,35 +231,40 @@
       "type": "DATABASE",
       "name": "db.query",
       "file": "controllers/userController.js",
-      "line": 14
+      "line": 14,
+      "functionId": "func_005"
     },
     {
       "id": "sink_002",
       "type": "COMMAND_EXECUTION",
       "name": "exec",
       "file": "controllers/userController.js",
-      "line": 21
+      "line": 21,
+      "functionId": "func_006"
     },
     {
       "id": "sink_003",
       "type": "DANGEROUS_CODE_EXECUTION",
       "name": "eval",
       "file": "controllers/userController.js",
-      "line": 27
+      "line": 27,
+      "functionId": "func_007"
     },
     {
       "id": "sink_004",
       "type": "DATABASE",
       "name": "db.query",
       "file": "safe/safeExamples.js",
-      "line": 17
+      "line": 17,
+      "functionId": "func_012"
     },
     {
       "id": "sink_005",
       "type": "COMMAND_EXECUTION",
       "name": "exec",
       "file": "safe/safeExamples.js",
-      "line": 22
+      "line": 22,
+      "functionId": "func_013"
     }
   ],
   "variables": [
@@ -464,6 +478,61 @@
       "from": "route_007",
       "to": "func_014",
       "type": "ROUTE_TO_FUNCTION"
+    },
+    {
+      "from": "func_005",
+      "to": "source_001",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_006",
+      "to": "source_002",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_007",
+      "to": "source_003",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_012",
+      "to": "source_004",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_014",
+      "to": "source_005",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_015",
+      "to": "source_006",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_005",
+      "to": "sink_001",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_006",
+      "to": "sink_002",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_007",
+      "to": "sink_003",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_012",
+      "to": "sink_004",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_013",
+      "to": "sink_005",
+      "type": "FUNCTION_TO_SINK"
     }
   ],
   "findings": [
@@ -477,7 +546,25 @@
       "source": "req.query.id",
       "sink": "db.query",
       "route": "GET /users",
-      "evidence": "Tainted HTTP input reaches a database query through string concatenation."
+      "evidence": "Tainted HTTP input reaches a database query through string concatenation.",
+      "confidence": "HIGH",
+      "detectionMethod": "TAINT",
+      "cweIds": [
+        "CWE-89"
+      ],
+      "routeIds": [
+        "route_001"
+      ],
+      "flow": {
+        "sourceId": "source_001",
+        "sinkId": "sink_001",
+        "nodeIds": [
+          "source_001",
+          "var_004",
+          "var_005",
+          "sink_001"
+        ]
+      }
     },
     {
       "id": "finding_002",
@@ -489,7 +576,25 @@
       "source": "req.query.host",
       "sink": "exec",
       "route": "GET /diagnostic",
-      "evidence": "Tainted HTTP input reaches exec through a template literal command."
+      "evidence": "Tainted HTTP input reaches exec through a template literal command.",
+      "confidence": "HIGH",
+      "detectionMethod": "TAINT",
+      "cweIds": [
+        "CWE-78"
+      ],
+      "routeIds": [
+        "route_002"
+      ],
+      "flow": {
+        "sourceId": "source_002",
+        "sinkId": "sink_002",
+        "nodeIds": [
+          "source_002",
+          "var_006",
+          "var_007",
+          "sink_002"
+        ]
+      }
     },
     {
       "id": "finding_003",
@@ -501,7 +606,24 @@
       "source": "req.body.code",
       "sink": "eval",
       "route": "POST /execute",
-      "evidence": "Tainted HTTP input reaches eval as executable code."
+      "evidence": "Tainted HTTP input reaches eval as executable code.",
+      "confidence": "HIGH",
+      "detectionMethod": "TAINT",
+      "cweIds": [
+        "CWE-95"
+      ],
+      "routeIds": [
+        "route_003"
+      ],
+      "flow": {
+        "sourceId": "source_003",
+        "sinkId": "sink_003",
+        "nodeIds": [
+          "source_003",
+          "var_008",
+          "sink_003"
+        ]
+      }
     }
   ],
   "summary": {
@@ -510,6 +632,17 @@
     "functionsFound": 15,
     "sourcesFound": 6,
     "sinksFound": 5,
+    "variablesFound": 19,
+    "relationshipsFound": 30,
     "findingsFound": 3
+  },
+  "diagnostics": [],
+  "coverage": {
+    "status": "COMPLETE",
+    "enabledRuleIds": [
+      "SQL_INJECTION",
+      "COMMAND_INJECTION",
+      "CODE_EXECUTION"
+    ]
   }
 }
