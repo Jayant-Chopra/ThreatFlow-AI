@@ -13,16 +13,22 @@ function getExecutableArgument(sink, sinkTaint) {
   return sinkTaint.arguments.at(-1) ?? null;
 }
 
-function run({ programModel, getSinkTaint, getRouteIdsForFlow }) {
+function run({ programModel, getSinkTaint, getSinkDetails, getRouteIdsForFlow }) {
   const candidates = [];
   const findingKeys = new Set();
 
   for (const sink of programModel.sinks) {
-    if (sink.type !== 'DANGEROUS_CODE_EXECUTION' || !CODE_EXECUTION_SINK_NAMES.has(sink.name)) {
+    if (sink.type !== 'DANGEROUS_CODE_EXECUTION') {
       continue;
     }
-
-    const executableArgument = getExecutableArgument(sink, getSinkTaint(sink.id) ?? { arguments: [] });
+    const method = getSinkDetails(sink.id)?.signature?.method ?? sink.name;
+    if (!CODE_EXECUTION_SINK_NAMES.has(method)) {
+      continue;
+    }
+    const taint = getSinkTaint(sink.id);
+    const executableArgument = taint?.roles
+      ? taint.roles.find(({ role }) => role === 'executable-code')
+      : getExecutableArgument(sink, taint ?? { arguments: [] });
     if (!executableArgument?.isTainted) {
       continue;
     }
@@ -35,7 +41,7 @@ function run({ programModel, getSinkTaint, getRouteIdsForFlow }) {
       findingKeys.add(key);
       const path = executableArgument.paths.find((entry) => entry.sourceId === sourceId);
 
-      const routeIds = getRouteIdsForFlow(sourceId, sink.id);
+      const routeIds = getRouteIdsForFlow(sourceId, sink.id, path?.relationships);
       candidates.push({
         type: RULE_IDS.CODE_EXECUTION,
         severity: 'high',

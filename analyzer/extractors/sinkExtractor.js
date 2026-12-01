@@ -1,4 +1,5 @@
 const traverse = require('@babel/traverse').default;
+const { identifySink } = require('./sinkSignatures');
 
 const DATABASE_RECEIVERS = new Set(['db', 'connection', 'pool', 'client']);
 const DATABASE_METHODS = new Set(['query', 'execute']);
@@ -82,7 +83,7 @@ function getSinkContext(sink) {
   return sinkContexts.get(sink) ?? null;
 }
 
-function extractSinks(parsedFile, startIndex = 1) {
+function extractSinks(parsedFile, startIndex = 1, { getOrigin = () => null, requests = new Map() } = {}) {
   if (!parsedFile?.ast) {
     return [];
   }
@@ -90,8 +91,24 @@ function extractSinks(parsedFile, startIndex = 1) {
   const sinks = [];
 
   traverse(parsedFile.ast, {
-    enter(nodePath) {
-      const metadata = getSinkMetadata(nodePath.node);
+    'CallExpression|OptionalCallExpression|NewExpression'(nodePath) {
+      const match = identifySink(nodePath, getOrigin, requests);
+      const { callee } = nodePath.node;
+      const signature = match ? {
+        ...match,
+        invocation: nodePath.node.type,
+        calleeForm: callee.type === 'Identifier'
+          ? (match.api.kind === 'global' ? 'global' : callee.name === match.method ? 'imported-binding' : 'imported-alias')
+          : (match.api.instance ? 'instance-member' : match.api.kind === 'framework' ? 'response-member' : 'member')
+      } : null;
+      const origin = getOrigin(nodePath.node);
+      const shadowedCodeGlobal = callee.type === 'Identifier' && ['eval', 'Function'].includes(callee.name) &&
+        nodePath.scope.getBinding(callee.name);
+      // Compatibility records remain separate from provenance-backed signatures.
+      const legacy = !signature && !shadowedCodeGlobal && (!origin || origin.kind === 'local-binding' ||
+        (origin.kind === 'unresolved' && origin.reason === 'unbound-identifier'))
+        ? getSinkMetadata(nodePath.node) : null;
+      const metadata = signature ?? legacy;
       if (!metadata) {
         return;
       }
@@ -99,7 +116,7 @@ function extractSinks(parsedFile, startIndex = 1) {
       const sink = {
         id: formatSinkId(startIndex + sinks.length),
         type: metadata.type,
-        name: metadata.name,
+        name: metadata.name ?? getStaticMemberName(callee) ?? metadata.method,
         file: parsedFile.file,
         line: nodePath.node.loc?.start.line ?? null
       };
@@ -107,7 +124,8 @@ function extractSinks(parsedFile, startIndex = 1) {
         arguments: nodePath.node.arguments,
         callee: nodePath.node.callee,
         functionNode: getContainingFunctionNode(nodePath),
-        node: nodePath.node
+        node: nodePath.node,
+        signature
       });
       sinks.push(sink);
     }

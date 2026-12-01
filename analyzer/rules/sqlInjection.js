@@ -33,7 +33,9 @@ function run({ programModel, getSinkTaint, getRouteIdsForFlow }) {
       continue;
     }
 
-    const queryArgument = sinkTaint.arguments[0];
+    const queryArgument = sinkTaint.roles
+      ? sinkTaint.roles.find(({ role }) => role === 'query-text')
+      : sinkTaint.arguments[0];
     if (!queryArgument?.isTainted) {
       continue;
     }
@@ -45,7 +47,7 @@ function run({ programModel, getSinkTaint, getRouteIdsForFlow }) {
       }
       findingKeys.add(key);
 
-      const routeIds = getRouteIdsForFlow(path.sourceId, sink.id);
+      const routeIds = getRouteIdsForFlow(path.sourceId, sink.id, path?.relationships);
       candidates.push({
         type: RULE_IDS.SQL_INJECTION,
         severity: 'high',

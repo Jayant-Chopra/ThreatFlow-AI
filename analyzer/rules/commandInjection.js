@@ -17,39 +17,48 @@ function describeCommandOperation(operations = []) {
   return 'a tainted command argument';
 }
 
-function run({ programModel, getSinkTaint, getRouteIdsForFlow }) {
+function run({ programModel, getSinkTaint, getSinkDetails, getRouteIdsForFlow }) {
   const candidates = [];
   const findingKeys = new Set();
 
   for (const sink of programModel.sinks) {
-    if (sink.type !== 'COMMAND_EXECUTION' || !COMMAND_SINK_NAMES.has(sink.name)) {
+    if (sink.type !== 'COMMAND_EXECUTION') {
       continue;
     }
-
-    const commandArgument = getSinkTaint(sink.id)?.arguments[0];
-    if (!commandArgument?.isTainted) {
+    const signature = getSinkDetails(sink.id)?.signature;
+    const method = signature?.method ?? sink.name;
+    if (!COMMAND_SINK_NAMES.has(method)) {
       continue;
     }
+    const taint = getSinkTaint(sink.id);
+    const commandArguments = taint?.roles
+      ? taint.roles.filter(({ role }) => role === 'shell-command' || role === 'executable' ||
+        (signature?.shellMode === 'shell' && role === 'executable-arguments'))
+      : (taint?.arguments ?? []).slice(0, 1);
 
-    for (const sourceId of commandArgument.sourceIds) {
-      const key = `${sourceId}\u0000${sink.id}`;
-      if (findingKeys.has(key)) {
-        continue;
+    for (const commandArgument of commandArguments) {
+      for (const sourceId of commandArgument.sourceIds) {
+        const key = `${sourceId}\u0000${sink.id}`;
+        if (findingKeys.has(key)) {
+          continue;
+        }
+        findingKeys.add(key);
+        const path = commandArgument.paths.find((entry) => entry.sourceId === sourceId);
+
+        const routeIds = getRouteIdsForFlow(sourceId, sink.id, path?.relationships);
+        const operation = commandArgument.role === 'executable-arguments'
+          ? 'a shell-interpreted argument array' : describeCommandOperation(path?.operations);
+        candidates.push({
+          type: RULE_IDS.COMMAND_INJECTION,
+          severity: 'high',
+          sourceId,
+          sinkId: sink.id,
+          nodeIds: path && [sourceId, ...path.relationships.map(({ to }) => to)],
+          routeId: routeIds[0] ?? null,
+          routeIds,
+          evidence: `Tainted HTTP input reaches ${sink.name} through ${operation}.`
+        });
       }
-      findingKeys.add(key);
-      const path = commandArgument.paths.find((entry) => entry.sourceId === sourceId);
-
-      const routeIds = getRouteIdsForFlow(sourceId, sink.id);
-      candidates.push({
-        type: RULE_IDS.COMMAND_INJECTION,
-        severity: 'high',
-        sourceId,
-        sinkId: sink.id,
-        nodeIds: path && [sourceId, ...path.relationships.map(({ to }) => to)],
-        routeId: routeIds[0] ?? null,
-        routeIds,
-        evidence: `Tainted HTTP input reaches ${sink.name} through ${describeCommandOperation(path?.operations)}.`
-      });
     }
   }
 

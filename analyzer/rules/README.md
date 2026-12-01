@@ -70,8 +70,12 @@ itself.
 | `discoveredFiles`, `getFile(path)` | File records, including `PARSED` and `FAILED` statuses. Paths are project-relative and slash-normalized. |
 | `parsedFiles`, `getParsedFile(path)` | Successful records as `{ file, ast }`, in parse order. AST nodes carry Babel locations and ranges. Raw source text is outside the context. |
 | `getEntity(id)` | Indexed lookup across routes, functions, variables, sources, and sinks. |
+| `getSourceDetails(id)` | Read-only HTTP category, property path, provenance, verified registration route IDs, and whether the input depends on middleware. Returns null for an unknown source ID. |
+| `getApiProvenance(file, node)`, `getSinkProvenance(id)` | Read-only lexical origin for an indexed expression or sink. Pass a project-relative file and the AST node, including a node from the context's frozen AST copy. |
 | `taintResult`, `getSinkTaint(id)` | Existing sink results with argument-level source IDs, operations, and ordered relationships. |
-| `getSinkDetails(id)`, `getVariableValues(id)` | Existing AST-free argument and assignment descriptors. The existing parameterization flag is a heuristic. |
+| `getSinkDetails(id)`, `getVariableValues(id)` | AST-free argument and assignment descriptors. A recognized sink also has a signature and selected role inputs. |
+| `getBindingDetails(id)`, `getExpressionDetails(file, node)` | Original binding ID, definition kind and location, or a read-only expression descriptor with its location and reaching source/variable IDs. Returns null when no record was established. |
+| `getCallDetails(file, node)` | Read-only call-site records with caller and callee IDs where known, location, analysis status and any per-context parameter IDs. Returns null when no site was analyzed. |
 | `getRouteIdsForFlow(sourceId, sinkId)` | Existing route ownership result. An empty list means no association was established. |
 | `diagnostics`, `coverage.status` | Existing sanitized file diagnostics and `COMPLETE` or `PARTIAL` file coverage. Executed rule IDs belong to the output step after rules run. |
 
@@ -83,11 +87,167 @@ AST. Model facts, ASTs and taint results are cloned and frozen once per
 context. Rules can traverse ASTs for inspection, and any transformations need
 a separate rule-local copy. Treat AST literals as sensitive evidence.
 
-The existing CommonJS resolver exposes supported route-to-handler bindings
-through model relationships. Import syntax is available in parsed ASTs.
-The analyzer has no reusable import provenance, resolved API identity,
-sanitizer model, or general cross-file data-flow analysis to expose. Those
-capabilities remain outside this context phase.
+### Module and API provenance
+
+Origins distinguish `builtin`, `package`, `local-module`, `local-binding`, and
+`unresolved`. Imported origins include the written `specifier`, normalized
+`module`, and ordered `memberPath`. An empty member path denotes a module
+value. The ESM default binding starts with `default`. Local module origins
+include `resolvedFile`. A statically matched local function export supplies
+`functionId`; a null ID means no function target was established. An
+indexed but unresolved expression includes a reason. A lookup with no
+indexed record returns null. Package origins identify the written import
+request and do not verify package installation or exports.
+
+Supported inputs include literal CommonJS requires, simple destructuring,
+Babel ESM imports, static member access, initializer aliases, and a single
+straight-line identifier assignment before use in the same statement block.
+Branch-dependent writes, dynamic imports and member keys, mutated bindings,
+and chains beyond the alias limit remain unresolved. CommonJS function
+exports support direct assignment, object exports and static export
+properties. ESM supports direct named or default function exports and local
+named export aliases. Re-exports, dynamic export objects, indirect
+mutations, and package export maps are outside the supported resolution
+scope.
+
+Local resolution checks only successfully parsed, discovered `.js` paths
+using project-relative names and bounded `.js` or `index.js` candidates.
+It reads no additional files and loads no scanned modules. Supported local
+function targets can link routes to handlers and carry bounded call flow.
+The
+baseline detector heuristics still recognize synthetic local SQL and command
+stubs. Their provenance is local, without verified external API identity.
+
+### HTTP source trust
+
+Express request provenance is established from supported route registrations
+and direct `use` middleware callbacks on a receiver whose factory comes
+from the `express` import. Supported factories are the Express application
+factory and `Router`. Callback bindings may be inline, local named, or
+statically resolved local imports. The request is the first parameter in
+ordinary callbacks and the second in four-argument error middleware. The
+request is tracked by lexical binding, independently of parameter spelling.
+
+The analyzer recognizes static fields of query, params, body, headers,
+cookies and signed cookies. It also recognizes direct whole-body reads,
+literal header names passed to `get` or `header`, and the upload metadata
+fields `fieldname`, `originalname`, `mimetype`, `encoding`, and `size` on
+`file` and statically indexed `files` entries. Body, cookie and upload data
+depend on application middleware or configuration. The analyzer does not
+verify that the middleware runs, or treat server-generated file paths and
+storage filenames as direct HTTP input.
+
+Supported aliases use a single stable initializer for the request or an
+input container. Simple object destructuring records each statically named
+input leaf and links it to its own bound variable. Source line and function
+ownership identify the read or destructuring occurrence. Separate reads of
+the same field keep separate source IDs. Route middleware can carry internal
+registration route IDs. Public finding routes still require a supported
+route-to-handler relationship. Global middleware receives no invented route.
+
+The baseline retains the name-based `req` heuristic for unbound identifiers
+and parameters outside proven handlers. The source details label these
+records `legacy-unverified`; ordinary local variables named `req` do not
+qualify. This compatibility path provides no evidence of Express identity.
+Dynamic keys or header names, rest/default destructuring, callback arrays,
+request reassignment, middleware execution order, and propagation through
+arbitrary calls are outside the supported model. Environment and configuration
+values are not classified as untrusted input by this extractor.
+
+### Sink signatures and argument roles
+
+`extractors/sinkSignatures.js` identifies a bounded set of calls from
+import provenance, known factory instances, unshadowed global bindings, and
+Express response bindings. The rule context exposes the signature through
+`getSinkDetails(id).signature` and its origin through `getSinkProvenance(id)`.
+Signatures include the canonical method, invocation form, applicable registry
+categories, and roles with zero-based argument indexes and optional property
+paths. `getSinkTaint(id).roles` contains taint results for the selected roles.
+For supported object arguments, the analyzer traces the identified property
+without treating sibling properties as the same input.
+
+| API subset | Tracked roles and conditions |
+|---|---|
+| `mysql`, `mysql2`, `mysql2/promise` connection/pool factories, `pg` Client/Pool constructors | Instance `query` and MySQL `execute`. Query text is the first argument or the inline `sql` or `text` property. Bound values are separate. A second argument does not establish safety. |
+| `node:child_process` | `exec` and `execSync` take a shell command. `spawn`, `spawnSync`, `execFile` and `execFileSync` distinguish the executable, argument array, and inline shell option. The command rule checks the executable and explicit-shell argument flows for `spawn` and `spawnSync`. The `execFile` variants remain extraction-only. |
+| Global code execution and `node:vm` | Global `eval` uses the first argument. `Function` calls and constructors use the final argument. `vm.runInContext`, `runInNewContext`, `runInThisContext` and the `Script` constructor expose the code argument. VM recognition is extraction-only. |
+| `node:fs`, `node:fs/promises` and `fs.promises` | The supported subset includes `readFile`, `writeFile`, `unlink`, and `rename`. The main `node:fs` API also includes `readFileSync`, `writeFileSync` and `createReadStream`. Rename separates both paths. File content is outside path taint. Future rules must establish containment. |
+| Express response | `redirect(url)` and `redirect(literalStatus, url)` identify the destination. `type('html').send(body)` or `type('text/html').send(body)` establishes HTML context. `render(view, locals)` records template-dependent context. Plain `send()` is outside this HTML matcher. |
+| Outbound HTTP | Global `fetch`, builtin `http/https` `get/request`, Undici `fetch/request`, and Axios direct, `get/post/request` calls. Inline destination fields are separated from headers and bodies. Future rules must establish the destination policy. |
+| MongoDB and Mongoose | `new MongoClient().db().collection()` and `mongoose.model()` receivers, including stable aliases. Supports `find`, `findOne`, `findOneAndUpdate`, `updateOne`, and `deleteOne`. The filter is separate from update data. Filter taint alone does not establish injection. |
+
+The analyzer retains legacy name-only sink records for baseline compatibility.
+Those records lack a verified signature. Known unrelated imports do not fall
+back to that heuristic. The new sink kinds fit schema 2.0's string-valued
+type field. Signature metadata stays internal, and the five future finding
+categories remain disabled. Dynamic callees, spread arguments, indirect
+factory calls, and option objects with unknown writes or keys are outside the
+supported signature variants. Sink extraction establishes a role and origin
+within the supported static model. It does not establish exploitability.
+
+### Intraprocedural value flow
+
+Local flow uses Babel lexical bindings and the existing AST. Simple
+declarations, writes, and updates are evaluated in statement order. A
+separate definition ID records a subsequent write so an earlier tainted
+value cannot supply an unrelated later read. Branches of `if`, conditional
+and logical expressions join their possible reaching values. A local
+overwrite replaces the previous state only where it is evaluated on
+every modeled path reaching the use. Nested concatenation and template
+operations remain associated with the specific incoming value.
+
+Object and array literals have separate static fields. Simple aliases
+share their object state. Ordinary object and array patterns project
+the relevant field or index into each target binding. A dynamic property
+read can see all modeled fields. A dynamic write may affect any field and
+cannot establish a safe overwrite. The key expression alone is not
+treated as the returned value. Definition and tracked property IDs use
+the existing variable entity shape, and emitted edges keep their existing
+schema 2.0 types. AST-free lookup details stay internal.
+
+The analysis does not compute loop fixed points, exception reachability,
+or closure invocation order. Unsupported control regions retain possible
+earlier values instead of using their writes to prove an overwrite.
+Detached function analysis can see accumulated outer definitions; call
+effects are not propagated back to callers. Escaped objects, prototype
+behavior, array spread index shifts, getters, and rest or default
+destructuring remain outside the modeled subset.
+
+### Bounded local calls
+
+The analyzer resolves direct function declarations, stable aliases of
+function expressions and arrows, static methods on unescaped object
+literals, and supported local CommonJS or ESM function exports. This is
+AST-based resolution within the discovered project files. Modules are
+never loaded. Simple identifier parameters receive positional arguments
+in an isolated context. Local definitions in each expanded context have
+separate IDs. Scalar return values and supported field reads flow back to
+the corresponding call site. A helper with a single literal return uses a
+reusable taint-free summary.
+
+Call details distinguish resolved, constant-summary, unresolved,
+unsupported, and bounded sites. Unknown and unsupported callees leave
+their return provenance unresolved. They do not implicitly forward an
+argument as a verified return value. Asynchronous and generator functions,
+default/rest/destructured parameters, reflective calls, arbitrary callbacks,
+complex closure effects, dynamic receivers and module initialization order
+are outside this subset. Effects on arguments, captured objects or external
+state are not propagated back to the caller. Missing flow does not establish
+safety.
+
+Recursion stops when a target already appears on the analysis stack.
+Expansion is limited to eight active function frames and 128 expanded
+call contexts per scan, in deterministic traversal order. Hitting a limit
+emits one sanitized `CALL_ANALYSIS_LIMIT` diagnostic per affected file and
+makes coverage `PARTIAL`. The analyzer preserves results already established
+within the budget.
+
+Parameter entities point to actual parameter declarations. Call-site
+details remain internal, and public paths use existing assignment and
+data-flow edges. For a cross-function finding, a route is emitted only
+when the source belongs to its registered handler and the selected path
+records a supported call from that handler and into the sink owner. Schema
+2.0 has no dedicated call or return edges. A missing route stays unassigned.
 
 The selection is internal. `analyzer.js` explicitly registers and runs the
 three baseline definitions in order. It supplies one shared analysis
@@ -185,6 +345,144 @@ const syntheticRule = {
   }
 };
 ```
+
+## Context-specific safety
+
+`getExpressionDetails(file, node)` and the argument and role descriptors in
+`getSinkDetails(id)` can expose an internal `safety` array. Each fact has a
+`kind`, `context`, and `guarantee`. The facts are separate from source and
+variable references. Sink-level facts describe the invocation, such as
+parameter binding or a direct process argument array. The public v2.0 JSON
+continues to use the shared contract fields.
+
+| Context | Recognized evidence | Scope |
+| --- | --- | --- |
+| SQL bound values | Proven MySQL or PostgreSQL API with literal query text and an explicit values array. Simple MySQL `?` or PostgreSQL `$n` markers must match the supplied values. | Bound values only. Quoted/commented SQL, identifier placeholders, dynamic templates, and ambiguous spreads receive no binding fact. Driver-specific handling of structured values remains outside this check. Legacy fixture stubs can preserve their positional behavior without verified metadata. |
+| Process argument array | Proven direct `child_process` invocation with an explicit array and omitted shell options or literal `shell: false`. | Records absence of shell interpretation for the array. Executable selection and argument or option semantics remain separate risks. Dynamic shell options remain unresolved. |
+| HTML text | Proven CommonJS or default import of `escape-html`, including supported aliases. | HTML text encoding only. Attributes, script, URLs, and template-specific escaping need separate analysis. |
+| Filesystem paths | Proven Node path normalization and a narrowly matched POSIX `relative` guard against a static root with negated parent-prefix and absolute-path checks. | Lexical checks only. Symlinks, filesystem changes, Windows behavior, and archive extraction are outside the guarantee. |
+| Redirect and outbound request destinations | Exact equality with a restricted root-relative redirect literal or an HTTPS literal. Global `encodeURIComponent` supplies a separate URL-component encoding fact. | Exact destination on the guarded path. Host approval, DNS, redirects, and private network addresses need additional policy. |
+| NoSQL scalar values | Unshadowed `Number`, `String`, and `Boolean` conversions, and branch-local integer or scalar `typeof` checks. | Records scalar type information. Query operators, filter structure, and API-specific accepted values need separate checks. |
+
+Simple assignments and supported helper returns carry facts. A join keeps
+only facts shared by the modeled paths that reach it. Overwrites replace
+facts, while concatenation and unsupported transformations drop them.
+Recognized globals and package entry points assume their standard behavior.
+Unknown call returns are exposed internally as `unknownReturn` where modeled;
+sanitizer-like names supply no guarantee. Facts never globally clear taint.
+
+The regression cases in `test/safetyFacts.test.js` record the intentional
+changes in production behavior. Explicit-shell `spawn` argument flows used
+to be extracted without a finding because the command rule checked only the
+executable. They now produce a finding through the argument role. Recognized
+string conversion and HTML encoding used to be opaque call returns. Their
+modeled input flow now reaches a supported dynamic-code sink, where those
+operations supply no code safety guarantee. SQL still reports dynamic query
+text when values are passed separately, and verified binding now requires
+the documented literal-template form.
+
+## Taint path verification and bounds
+
+The analyzer computes taint once and shares the read-only result across the
+enabled rules. The tracer starts from the binding and source references
+recorded for each relevant sink role. It follows existing data-flow edges
+back to modeled sources and returns ordered paths. Context and assignment
+separation originate in the local flow model. Role-level safety and opaque
+return information accompany those paths without removing taint.
+
+The tracer uses deterministic depth-first traversal with a path-local cycle
+check. It admits up to 128 relationship edges per witness, 4,096 exploration
+steps per sink across its roles, and 200,000 steps per scan. A step counts a
+sink input edge or an inspected incoming edge. Existing verified witnesses
+remain available when a limit is reached. The analyzer uses the existing
+`RULE_INCOMPLETE` diagnostic for affected files. It also reports that
+diagnostic when an opaque return reaches a modeled security-sensitive
+argument of a database, process, or dynamic-code sink. These conditions make
+coverage `PARTIAL`. Local function recursion and expansion retain their
+separate `CALL_ANALYSIS_LIMIT` diagnostic.
+
+This bounds path exploration. File parsing, graph construction, and
+serialization still scale with the scanned input and model size. The local
+flow model makes a bounded optional pass through loop bodies rather than
+computing a fixed point. Dynamic dispatch, unmodeled side effects, and
+runtime module behavior can leave flows unresolved.
+
+## Phase 3.9 verification
+
+Run `node --test analyzer/test/phase3Verification.test.js` to repeat the
+15 labeled scans. The test declares each case and its expected outcome, writes
+the snippets inside the analyzer test directory, scans them as text, and checks
+schema and reference validity. The fixtures use Express, MySQL, and Node
+imports without installing or loading them.
+
+| Rule | True positive | False positive | True negative | False negative | Unsupported |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SQL injection | 2 | 0 | 2 | 1 | 0 |
+| Command injection | 2 | 1 | 1 | 0 | 1 |
+| Dangerous code execution | 2 | 0 | 2 | 0 | 1 |
+
+These fixtures give pooled precision and recall of 6/7 each. The legacy
+`exec` lookalike is the false positive. A whole untrusted SQL query lacks the
+string-construction operations required by the current SQL rule, which makes
+it the false negative. Dynamic shell options and opaque evaluation inputs
+are labeled unsupported and remain visible separately from the binary totals.
+Both report partial coverage. A locally shadowed `Function` is excluded
+from the dynamic-code fallback.
+
+The controlled timing run used Node 24.13.0 on Windows. Each measurement
+included parsing, model building, and taint tracing, with three warmups and
+the median of seven measured runs. The size series used one in-memory file
+per function, each with a request source, an assignment chain, a process
+sink, and an evaluation sink. The deep series used 130 assignments after
+the source binding. The cycle probe added a single back edge to a two-binding
+model. Recursive and deep probes exercised the documented analysis bounds.
+These measurements describe the controlled workloads only.
+
+| Workload | Files | Bytes | Edges | Median ms | Outcome |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Size series | 1 | 99 | 7 | 5.52 | Complete |
+| Size series | 8 | 792 | 56 | 25.69 | Complete |
+| Size series | 32 | 3,190 | 224 | 75.36 | Complete |
+| Deep chain | 1 | 2,029 | 132 | 53.27 | Path limit |
+| Recursive call | 1 | 56 | 1 | 2.14 | Call limit |
+| Cycle | 1 | 44 | 4 | 1.58 | Complete |
+
+## Phase 4 rule implementation reference
+
+Prefer verified source and sink provenance for new rules. Use
+`getSourceDetails` for request trust and ownership, `getSinkDetails` for
+signatures and safety facts, and `getSinkTaint(id).roles` for verified
+ordered witnesses. The same HTTP source inventory and bounded binding,
+object, and local-call flow described above apply to each rule. Consult
+`contracts/threatflow-contracts/rule-registry.json` for rule metadata.
+
+| Upcoming rule | Verified sink input | Safety and remaining rule policy | Initial positive and negative tests |
+| --- | --- | --- | --- |
+| Open Redirect | Express response `redirect`, argument 0 or argument 1 after a literal status | An exact root-relative literal on the guarded branch is useful evidence. A URL-component fact alone does not establish destination safety. Define the allowed destination policy. Dynamic status overloads and indirect response wrappers need more analysis. | Request destination through an alias versus fixed local destination and a separate unrelated redirect method. |
+| Path Traversal | Supported Node filesystem calls, argument 0 and argument 1 for rename | Lexical POSIX containment applies only to the matched branch. Normalization alone does not prove containment. Symlinks, filesystem state, and Windows path policy remain out of scope. | Tainted path after helper return versus constant path, contained branch, and tainted file content. Test rename endpoints separately. |
+| SSRF | Supported fetch, Node HTTP(S), Undici, and Axios destination arguments or inline destination properties | An exact HTTPS value gives identity on that branch. Establish policy for allowed destinations and separate it from scheme-only validation. DNS, redirect behavior, and private address checks are unresolved. | Tainted outbound destination versus trusted constant and tainted body or headers with a fixed destination. |
+| XSS | Express `type('html').send` body at argument 0, and template-dependent `render` locals at argument 1 | Proven HTML text encoding can protect a supported text context. Ordinary `send`, template escaping policy, attributes, scripts, and URLs need their own context analysis. | Tainted explicit HTML versus matching HTML text encoding, unrelated `send`, and encoding for a different context. |
+| NoSQL Injection | MongoDB and Mongoose filter at argument 0 on supported instance methods | Separate filter structure from a value in a known field. Scalar conversion and branch-local type checks describe the value; operator structure and API-specific casting need policy. Dynamic filters and indirect receivers remain limited. | Request-controlled filter structure versus a fixed filter containing a validated scalar and taint confined to a separate update document. |
+
+## Phase 3 integration example
+
+`analyzer/contracts/examples/phase3-role-flow.json` is actual CLI output
+from `analyzer/test/fixtures/phase3-role-flow`. Regenerate it with
+`node analyzer/scanner.js analyzer/test/fixtures/phase3-role-flow` from the
+repository root. The example exercises an Express source, a local helper
+return, explicit shell argument flow, direct process arguments, and an
+extraction-only redirect sink. The three Phase 1 examples remain historical
+references and their matching fixtures still emit identical bytes.
+
+Jayant's backend should accept schema 2.0, preserve diagnostics and partial
+coverage, and keep the serialized entity and finding references intact.
+Ravish's graph engine still advertises a 1.0 input gate. Its 2.0 migration
+needs to accept distinct definition and parameter IDs, additional
+string-valued sink kinds, and verified ordered finding paths without
+inferring a finding from an extraction-only sink. Provenance, safety facts,
+and call-site details remain internal. Shared schema and registry publication
+is pending. The runtime needs the untracked contract pack, and full
+application integration remains unverified.
 
 ## Phase 2 verification and follow-on requirements
 

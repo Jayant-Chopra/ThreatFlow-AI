@@ -31,6 +31,7 @@ function analyzeProjectWithDiagnostics(projectPath, workingDirectory = process.c
   const parsedFiles = parseDiscoveredFiles(scanResult);
   const programModel = buildProgramModel(parsedFiles, buildProjectIdentity(scanResult));
   const taintResult = analyzeTaint(programModel);
+  programModel.diagnostics.push(...(taintResult.diagnostics ?? []));
   programModel.findings = ruleRegistry.execute({ programModel, parsedFiles, taintResult }, undefined, {
     diagnostics: programModel.diagnostics,
     buildBatch: (candidates, startIndex) => buildInternalFindings(programModel, candidates, startIndex, {

@@ -1,5 +1,8 @@
-const path = require('node:path');
-const traverse = require('@babel/traverse').default;
+const { analyzeLocalFlow } = require('./localFlow');
+const { commonSafety, safetyFact } = require('./safetyFacts');
+const { resolveLocalCall } = require('./localCalls');
+const { buildModuleProvenance } = require('./moduleProvenance');
+const { findExpressRequests, isExpressReceiver } = require('./expressRequests');
 const { FUNCTION_OWNERSHIP_TYPES } = require('../contracts/relationshipTypes');
 const { serializeAnalyzerOutput } = require('../output/serializeAnalyzerOutput');
 
@@ -7,7 +10,8 @@ const { extractRoutes, getRouteContext } = require('../extractors/routeExtractor
 const { extractFunctions, getFunctionContext } = require('../extractors/functionExtractor');
 const { extractSources, getSourceContext } = require('../extractors/sourceExtractor');
 const { extractSinks, getSinkContext } = require('../extractors/sinkExtractor');
-const { extractVariables, getVariableContext } = require('../extractors/variableExtractor');
+const { getRoleExpression, hasSqlParameterBinding } = require('../extractors/sinkSignatures');
+const { extractVariables, formatVariableId, getVariableContext } = require('../extractors/variableExtractor');
 
 const COLLECTION_NAMES = [
   'files',
@@ -39,186 +43,35 @@ function getProgramModelContext(programModel) {
   return modelContexts.get(programModel) ?? null;
 }
 
-function getExpressionKind(node) {
-  if (
-    node?.type === 'StringLiteral' ||
-    node?.type === 'NumericLiteral' ||
-    node?.type === 'BooleanLiteral' ||
-    node?.type === 'NullLiteral'
-  ) {
-    return 'CONSTANT';
-  }
-
-  if (node?.type === 'BinaryExpression' && node.operator === '+') {
-    return 'STRING_CONCATENATION';
-  }
-
-  if (node?.type === 'TemplateLiteral') {
-    return 'TEMPLATE_LITERAL';
-  }
-
-  if (node?.type === 'ArrayExpression') {
-    return 'ARRAY';
-  }
-
-  return 'EXPRESSION';
+function expressionKey(node) {
+  return `${node.type}:${node.start}:${node.end}`;
 }
 
-function describeExpression(expressionPath, sourceIdsByNode, variableIdsByBinding) {
-  const sourceIds = new Set();
-  const variableIds = new Set();
+function getExpressionDetails(programModel, file, node) {
+  return node ? getProgramModelContext(programModel)?.expressionsByFile.get(file)?.get(expressionKey(node)) ?? null : null;
+}
 
-  function inspectPath(nodePath) {
-    const sourceId = sourceIdsByNode.get(nodePath.node);
-    if (sourceId) {
-      sourceIds.add(sourceId);
-    }
+function getCallDetails(programModel, file, node) {
+  return node ? getProgramModelContext(programModel)?.callsByFile.get(file)?.get(expressionKey(node)) ?? null : null;
+}
 
-    if (nodePath.isReferencedIdentifier()) {
-      const variableId = variableIdsByBinding.get(nodePath.scope.getBinding(nodePath.node.name));
-      if (variableId) {
-        variableIds.add(variableId);
-      }
-    }
+function mergeDescriptors(a, b) {
+  if (!a) {
+    return b;
   }
-
-  inspectPath(expressionPath);
-  expressionPath.traverse({ enter: inspectPath });
-
+  const operationsById = { ...a.operationsById };
+  for (const [id, operations] of Object.entries(b.operationsById ?? {})) {
+    operationsById[id] = [...new Set([...(operationsById[id] ?? []), ...operations])];
+  }
+  const safety = commonSafety([a, b]);
   return {
-    kind: getExpressionKind(expressionPath.node),
-    sourceIds: [...sourceIds],
-    variableIds: [...variableIds]
+    kind: b.kind,
+    sourceIds: [...new Set([...a.sourceIds, ...b.sourceIds])],
+    variableIds: [...new Set([...a.variableIds, ...b.variableIds])],
+    ...(Object.keys(operationsById).length ? { operationsById } : {}),
+    ...(safety.length ? { safety } : {}),
+    ...(a.unknownReturn || b.unknownReturn ? { unknownReturn: true } : {})
   };
-}
-
-function getStaticPropertyName(property) {
-  if (property?.computed) {
-    return property.key.type === 'StringLiteral' ? property.key.value : null;
-  }
-
-  if (property?.key.type === 'Identifier') {
-    return property.key.name;
-  }
-
-  return property?.key.type === 'StringLiteral' ? property.key.value : null;
-}
-
-function getRequiredModuleSpecifier(node) {
-  if (
-    node?.type !== 'CallExpression' ||
-    node.callee.type !== 'Identifier' ||
-    node.callee.name !== 'require' ||
-    node.arguments.length !== 1 ||
-    node.arguments[0].type !== 'StringLiteral'
-  ) {
-    return null;
-  }
-
-  return node.arguments[0].value;
-}
-
-function getModuleExportsFileName(left) {
-  if (
-    left?.type !== 'MemberExpression' ||
-    left.computed ||
-    left.object.type !== 'Identifier' ||
-    left.object.name !== 'module' ||
-    left.property.type !== 'Identifier' ||
-    left.property.name !== 'exports'
-  ) {
-    return false;
-  }
-
-  return true;
-}
-
-function resolveRequiredFile(currentFile, moduleSpecifier, parsedFileNames) {
-  if (!moduleSpecifier?.startsWith('.')) {
-    return null;
-  }
-
-  const resolvedBase = path.posix.normalize(path.posix.join(
-    path.posix.dirname(currentFile),
-    moduleSpecifier
-  ));
-  const candidates = resolvedBase.endsWith('.js')
-    ? [resolvedBase]
-    : [`${resolvedBase}.js`, `${resolvedBase}/index.js`];
-
-  return candidates.find((candidate) => parsedFileNames.has(candidate)) ?? null;
-}
-
-function buildImportedFunctionIds(parsedFiles, functionIdsByBinding) {
-  const parsedFileNames = new Set(parsedFiles.filter(Boolean).map((parsedFile) => parsedFile.file));
-  const exportedFunctionIdsByFile = new Map();
-
-  for (const parsedFile of parsedFiles) {
-    if (!parsedFile?.ast) {
-      continue;
-    }
-
-    const exportedFunctionIds = new Map();
-    traverse(parsedFile.ast, {
-      AssignmentExpression(assignmentPath) {
-        if (!getModuleExportsFileName(assignmentPath.node.left) || assignmentPath.node.right.type !== 'ObjectExpression') {
-          return;
-        }
-
-        for (const property of assignmentPath.node.right.properties) {
-          if (property.type !== 'ObjectProperty' || property.value.type !== 'Identifier') {
-            continue;
-          }
-
-          const exportName = getStaticPropertyName(property);
-          const functionId = functionIdsByBinding.get(
-            assignmentPath.scope.getBinding(property.value.name)
-          );
-          if (exportName && functionId) {
-            exportedFunctionIds.set(exportName, functionId);
-          }
-        }
-      }
-    });
-    exportedFunctionIdsByFile.set(parsedFile.file, exportedFunctionIds);
-  }
-
-  const importedFunctionIdsByBinding = new Map();
-  for (const parsedFile of parsedFiles) {
-    if (!parsedFile?.ast) {
-      continue;
-    }
-
-    traverse(parsedFile.ast, {
-      VariableDeclarator(variablePath) {
-        if (variablePath.node.id.type !== 'ObjectPattern') {
-          return;
-        }
-
-        const moduleSpecifier = getRequiredModuleSpecifier(variablePath.node.init);
-        const requiredFile = resolveRequiredFile(parsedFile.file, moduleSpecifier, parsedFileNames);
-        const exportedFunctionIds = requiredFile ? exportedFunctionIdsByFile.get(requiredFile) : null;
-        if (!exportedFunctionIds) {
-          return;
-        }
-
-        for (const property of variablePath.node.id.properties) {
-          if (property.type !== 'ObjectProperty' || property.value.type !== 'Identifier') {
-            continue;
-          }
-
-          const importedName = getStaticPropertyName(property);
-          const functionId = exportedFunctionIds.get(importedName);
-          const binding = variablePath.scope.getBinding(property.value.name);
-          if (functionId && binding) {
-            importedFunctionIdsByBinding.set(binding, functionId);
-          }
-        }
-      }
-    });
-  }
-
-  return importedFunctionIdsByBinding;
 }
 
 function buildProgramModel(parsedFiles, project = { name: 'unknown', path: '' }) {
@@ -227,13 +80,19 @@ function buildProgramModel(parsedFiles, project = { name: 'unknown', path: '' })
     entityFunctionIds: new Map(),
     routeIdsByFunctionId: new Map(),
     sinkDetails: new Map(),
-    variableValues: new Map()
+    sourceDetails: new Map(),
+    variableValues: new Map(),
+    bindingDetails: new Map(),
+    expressionsByFile: new Map(),
+    callsByFile: new Map()
   };
   const sourceIdsByNode = new Map();
+  const destructuredSourcesByNode = new Map();
   const sinkByNode = new Map();
   const variableIdsByBinding = new Map();
   const functionIdsByBinding = new Map();
   const functionIdsByNode = new Map();
+  const functionNodesById = new Map();
 
   for (const parsedFile of parsedFiles) {
     if (parsedFile?.file) {
@@ -251,17 +110,11 @@ function buildProgramModel(parsedFiles, project = { name: 'unknown', path: '' })
       }
     }
 
-    const routes = extractRoutes(parsedFile, programModel.routes.length + 1);
     const functions = extractFunctions(parsedFile, programModel.functions.length + 1);
     const variables = extractVariables(parsedFile, programModel.variables.length + 1);
-    const sources = extractSources(parsedFile, programModel.sources.length + 1);
-    const sinks = extractSinks(parsedFile, programModel.sinks.length + 1);
 
-    programModel.routes.push(...routes);
     programModel.functions.push(...functions);
     programModel.variables.push(...variables);
-    programModel.sources.push(...sources);
-    programModel.sinks.push(...sinks);
 
     for (const functionRecord of functions) {
       const functionContext = getFunctionContext(functionRecord);
@@ -270,28 +123,7 @@ function buildProgramModel(parsedFiles, project = { name: 'unknown', path: '' })
       }
       if (functionContext?.node) {
         functionIdsByNode.set(functionContext.node, functionRecord.id);
-      }
-    }
-
-    for (const source of sources) {
-      const sourceContext = getSourceContext(source);
-      if (sourceContext?.node) {
-        sourceIdsByNode.set(sourceContext.node, source.id);
-      }
-      source.functionId = functionIdsByNode.get(sourceContext?.functionNode) ?? null;
-      if (source.functionId) {
-        modelContext.entityFunctionIds.set(source.id, source.functionId);
-      }
-    }
-
-    for (const sink of sinks) {
-      const sinkContext = getSinkContext(sink);
-      if (sinkContext?.node) {
-        sinkByNode.set(sinkContext.node, sink);
-      }
-      sink.functionId = functionIdsByNode.get(sinkContext?.functionNode) ?? null;
-      if (sink.functionId) {
-        modelContext.entityFunctionIds.set(sink.id, sink.functionId);
+        functionNodesById.set(functionRecord.id, functionContext.node);
       }
     }
 
@@ -299,12 +131,63 @@ function buildProgramModel(parsedFiles, project = { name: 'unknown', path: '' })
       const variableContext = getVariableContext(variable);
       if (variableContext?.binding) {
         variableIdsByBinding.set(variableContext.binding, variable.id);
+        const location = (variableContext.declarationNodes[0] ?? variableContext.assignmentNodes[0])?.loc?.start;
+        modelContext.bindingDetails.set(variable.id, {
+          bindingId: variable.id,
+          kind: variableContext.binding.kind,
+          file: variable.file,
+          line: variable.line,
+          column: location ? location.column + 1 : null
+        });
       }
     }
 
   }
 
-  const importedFunctionIdsByBinding = buildImportedFunctionIds(parsedFiles, functionIdsByBinding);
+  const getApiProvenance = buildModuleProvenance(parsedFiles, functionIdsByBinding, functionIdsByNode);
+  modelContext.getApiProvenance = getApiProvenance;
+  modelContext.sinkProvenance = new Map();
+  const routesByNode = new Map();
+  for (const parsedFile of parsedFiles) {
+    const routes = extractRoutes(parsedFile, programModel.routes.length + 1, (receiver) =>
+      isExpressReceiver(receiver, (node) => getApiProvenance(parsedFile.file, node)));
+    programModel.routes.push(...routes);
+    for (const route of routes) {
+      routesByNode.set(getRouteContext(route).node, route);
+    }
+  }
+  const requests = findExpressRequests(parsedFiles, getApiProvenance, routesByNode, functionNodesById, functionIdsByBinding);
+  for (const parsedFile of parsedFiles) {
+    const getOrigin = (node) => getApiProvenance(parsedFile.file, node);
+    const sinks = extractSinks(parsedFile, programModel.sinks.length + 1, { getOrigin, requests });
+    programModel.sinks.push(...sinks);
+    for (const sink of sinks) {
+      const { node, functionNode, signature } = getSinkContext(sink);
+      sinkByNode.set(node, sink);
+      modelContext.sinkProvenance.set(sink.id, signature?.api ?? getOrigin(node));
+      sink.functionId = functionIdsByNode.get(functionNode) ?? null;
+      if (sink.functionId) {
+        modelContext.entityFunctionIds.set(sink.id, sink.functionId);
+      }
+    }
+    const sources = extractSources(parsedFile, programModel.sources.length + 1, requests);
+    programModel.sources.push(...sources);
+    for (const source of sources) {
+      const { node, functionNode, targetBinding, declarator, details } = getSourceContext(source);
+      if (declarator) {
+        const assignments = destructuredSourcesByNode.get(declarator) ?? [];
+        assignments.push({ sourceId: source.id, variableId: variableIdsByBinding.get(targetBinding) });
+        destructuredSourcesByNode.set(declarator, assignments);
+      } else {
+        sourceIdsByNode.set(node, source.id);
+      }
+      modelContext.sourceDetails.set(source.id, details);
+      source.functionId = functionIdsByNode.get(functionNode) ?? null;
+      if (source.functionId) {
+        modelContext.entityFunctionIds.set(source.id, source.functionId);
+      }
+    }
+  }
 
   const entityIds = new Set([
     ...programModel.routes,
@@ -349,66 +232,104 @@ function buildProgramModel(parsedFiles, project = { name: 'unknown', path: '' })
     }
   }
 
+  const limitedFiles = new Set();
   for (const parsedFile of parsedFiles) {
-    if (!parsedFile?.ast) {
-      continue;
+    if (parsedFile?.ast) {
+      modelContext.expressionsByFile.set(parsedFile.file, new Map());
+      modelContext.callsByFile.set(parsedFile.file, new Map());
     }
-
-    traverse(parsedFile.ast, {
-      VariableDeclarator(variablePath) {
-        if (variablePath.node.id.type !== 'Identifier' || !variablePath.node.init) {
-          return;
-        }
-
-        const binding = variablePath.scope.getBinding(variablePath.node.id.name);
-        const variableId = variableIdsByBinding.get(binding);
-        if (variableId) {
-          connectExpressionToVariable(
-            describeExpression(variablePath.get('init'), sourceIdsByNode, variableIdsByBinding),
-            variableId,
-            'DECLARATION'
-          );
-        }
-      },
-      AssignmentExpression(assignmentPath) {
-        if (assignmentPath.node.left.type !== 'Identifier') {
-          return;
-        }
-
-        const binding = assignmentPath.scope.getBinding(assignmentPath.node.left.name);
-        const variableId = variableIdsByBinding.get(binding);
-        if (variableId) {
-          connectExpressionToVariable(
-            describeExpression(assignmentPath.get('right'), sourceIdsByNode, variableIdsByBinding),
-            variableId,
-            'ASSIGNMENT'
-          );
-        }
-      },
-      enter(nodePath) {
-        const sink = sinkByNode.get(nodePath.node);
-        if (!sink) {
-          return;
-        }
-
-        const argumentsDetails = nodePath.get('arguments').map((argumentPath) => (
-          describeExpression(argumentPath, sourceIdsByNode, variableIdsByBinding)
-        ));
-        modelContext.sinkDetails.set(sink.id, {
-          arguments: argumentsDetails,
-          isParameterized: sink.type === 'DATABASE' && argumentsDetails.length > 1
-        });
-        for (const argument of argumentsDetails) {
-          connectExpressionToSink(argument, sink.id);
-        }
-      }
-    });
   }
+  analyzeLocalFlow(parsedFiles, {
+    getApiProvenance,
+    sourceIdsByNode,
+    destructuredSourcesByNode,
+    variableIdsByBinding,
+    functionIdsByNode,
+    resolveCall(nodePath, file) {
+      return resolveLocalCall(nodePath, file, getApiProvenance, functionIdsByBinding, functionIdsByNode);
+    },
+    addVariable(name, file, node, bindingId, kind, callSite) {
+      const id = formatVariableId(programModel.variables.length + 1);
+      const { line, column } = node.loc.start;
+      programModel.variables.push({ id, name, file, line });
+      entityIds.add(id);
+      modelContext.bindingDetails.set(id, {
+        bindingId: bindingId ?? id, kind, file, line, column: column + 1, ...(callSite ? { callSite } : {})
+      });
+      return id;
+    },
+    connectVariable: connectExpressionToVariable,
+    onExpression(file, node, descriptor) {
+      const expressions = modelContext.expressionsByFile.get(file);
+      const key = expressionKey(node);
+      expressions.set(key, {
+        file,
+        line: node.loc?.start.line ?? null,
+        column: node.loc ? node.loc.start.column + 1 : null,
+        ...mergeDescriptors(expressions.get(key), descriptor)
+      });
+    },
+    onCall(file, node, record) {
+      const calls = modelContext.callsByFile.get(file);
+      const key = expressionKey(node);
+      const records = calls.get(key) ?? [];
+      records.push(record);
+      calls.set(key, records);
+    },
+    onLimit(file) {
+      if (!limitedFiles.has(file)) {
+        limitedFiles.add(file);
+        programModel.diagnostics.push({
+          file, code: 'CALL_ANALYSIS_LIMIT', message: 'Local call analysis reached a recursion or expansion limit.'
+        });
+      }
+    },
+    inspectSink(nodePath, args, describeInput) {
+      const sink = sinkByNode.get(nodePath.node);
+      if (!sink) {
+        return;
+      }
+      const incoming = args.map(describeInput);
+      const previous = modelContext.sinkDetails.get(sink.id);
+      const argumentsDetails = incoming.map((expression, index) =>
+        mergeDescriptors(previous?.arguments[index], expression));
+      const signature = getSinkContext(sink).signature;
+      const roleInputs = signature?.roles.filter(({ relevant }) => relevant).flatMap((role) => {
+        const input = getRoleExpression(args, role);
+        if (!input) {
+          return [];
+        }
+        const earlier = previous?.roleInputs?.find((entry) => entry.index === role.index &&
+          entry.role === role.role && JSON.stringify(entry.propertyPath) === JSON.stringify(role.propertyPath));
+        const expression = role.propertyPath.length === 0 ? argumentsDetails[role.index] :
+          mergeDescriptors(earlier?.expression, describeInput(input));
+        return [{ ...role, expression }];
+      });
+      const isParameterized = sink.type === 'DATABASE' && hasSqlParameterBinding(args, signature?.api.module);
+      const safety = [];
+      if (signature && isParameterized) {
+        safety.push(safetyFact('parameter-binding', 'sql-bound-values', 'static-template-and-separate-values'));
+      }
+      if (signature?.shellMode === 'direct' && args[1]?.isArrayExpression()) {
+        safety.push(safetyFact('safe-api-use', 'process-argument-array', 'no-shell-interpretation'));
+      }
+      modelContext.sinkDetails.set(sink.id, {
+        arguments: argumentsDetails,
+        isParameterized,
+        ...(safety.length ? { safety } : {}),
+        ...(signature ? { signature, roleInputs } : {})
+      });
+      for (const argument of roleInputs ? roleInputs.map(({ expression }) => expression) : argumentsDetails) {
+        connectExpressionToSink(argument, sink.id);
+      }
+    }
+  });
 
   for (const route of programModel.routes) {
     const routeContext = getRouteContext(route);
-    const functionId = functionIdsByBinding.get(routeContext?.handlerBinding)
-      ?? importedFunctionIdsByBinding.get(routeContext?.handlerBinding)
+    const handlerBinding = routeContext?.handlerBinding;
+    const functionId = (handlerBinding?.constant ? functionIdsByBinding.get(handlerBinding) : undefined)
+      ?? getApiProvenance(route.file, routeContext?.handlerNode)?.functionId
       ?? functionIdsByNode.get(routeContext?.handlerNode);
     addRelationship(route.id, functionId, 'ROUTE_TO_FUNCTION');
 
@@ -429,14 +350,20 @@ function buildProgramModel(parsedFiles, project = { name: 'unknown', path: '' })
   return programModel;
 }
 
-function resolveRouteIdsForFlow(programModel, sourceId, sinkId) {
+function resolveRouteIdsForFlow(programModel, sourceId, sinkId, relationships = []) {
   const modelContext = getProgramModelContext(programModel);
   const sinkFunctionId = modelContext?.entityFunctionIds.get(sinkId);
   const sourceFunctionId = modelContext?.entityFunctionIds.get(sourceId);
-  if (sinkFunctionId && sinkFunctionId === sourceFunctionId) {
-    return [...(modelContext.routeIdsByFunctionId.get(sinkFunctionId) ?? [])];
+  const routes = modelContext?.routeIdsByFunctionId.get(sourceFunctionId) ?? [];
+  if (!sinkFunctionId || routes.length === 0) {
+    return [];
   }
-  return [];
+  if (sinkFunctionId === sourceFunctionId) {
+    return [...routes];
+  }
+  const calls = relationships.map(({ to }) => modelContext.bindingDetails.get(to)?.callSite).filter(Boolean);
+  return calls.some(({ callerFunctionId }) => callerFunctionId === sourceFunctionId) &&
+    calls.some(({ calleeFunctionId }) => calleeFunctionId === sinkFunctionId) ? [...routes] : [];
 }
 
 function resolveRouteIdForFlow(programModel, sourceId, sinkId) {
@@ -447,6 +374,8 @@ module.exports = {
   ProgramModel,
   buildProgramModel,
   getProgramModelContext,
+  getExpressionDetails,
+  getCallDetails,
   resolveRouteIdForFlow,
   resolveRouteIdsForFlow
 };

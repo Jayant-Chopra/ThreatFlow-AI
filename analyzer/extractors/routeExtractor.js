@@ -53,13 +53,12 @@ function getHandlerMetadata(argumentsList) {
   return { name: null, node: null };
 }
 
-function getRouteMetadata(node) {
+function getRouteMetadata(node, verifiedReceiver) {
   if (
     node.callee.type !== 'MemberExpression' ||
     node.callee.computed ||
-    node.callee.object.type !== 'Identifier' ||
     node.callee.property.type !== 'Identifier' ||
-    !ROUTE_RECEIVERS.has(node.callee.object.name) ||
+    (!verifiedReceiver && !(node.callee.object.type === 'Identifier' && ROUTE_RECEIVERS.has(node.callee.object.name))) ||
     !ROUTE_METHODS.has(node.callee.property.name)
   ) {
     return null;
@@ -78,7 +77,7 @@ function getRouteContext(route) {
   return routeContexts.get(route) ?? null;
 }
 
-function extractRoutes(parsedFile, startIndex = 1) {
+function extractRoutes(parsedFile, startIndex = 1, isVerifiedReceiver = () => false) {
   if (!parsedFile?.ast) {
     return [];
   }
@@ -87,7 +86,10 @@ function extractRoutes(parsedFile, startIndex = 1) {
 
   traverse(parsedFile.ast, {
     CallExpression(callPath) {
-      const metadata = getRouteMetadata(callPath.node);
+      const callee = callPath.get('callee');
+      const metadata = getRouteMetadata(callPath.node,
+        callee.isMemberExpression() && ROUTE_METHODS.has(callee.node.property.name) &&
+          isVerifiedReceiver(callee.get('object')));
       if (!metadata) {
         return;
       }

@@ -1,4 +1,4 @@
-const { getProgramModelContext, resolveRouteIdsForFlow } = require('./programModel');
+const { getCallDetails, getExpressionDetails, getProgramModelContext, resolveRouteIdsForFlow } = require('./programModel');
 
 const contexts = new WeakSet();
 const entityCollections = ['routes', 'functions', 'variables', 'sources', 'sinks'];
@@ -49,9 +49,13 @@ function createAnalysisContext(inputs) {
   const taint = taintResult === null ? null : snapshot(taintResult);
   const modelContext = getProgramModelContext(programModel);
   const sinkDetails = new Map();
+  const sourceDetails = new Map();
   const variableValues = new Map();
   for (const [id, details] of modelContext?.sinkDetails ?? []) {
     sinkDetails.set(id, snapshot(details));
+  }
+  for (const [id, details] of modelContext?.sourceDetails ?? []) {
+    sourceDetails.set(id, snapshot(details));
   }
   for (const [id, values] of modelContext?.variableValues ?? []) {
     variableValues.set(id, snapshot(values));
@@ -68,15 +72,23 @@ function createAnalysisContext(inputs) {
     taintResult: taint,
     diagnostics: model.diagnostics,
     coverage: Object.freeze({
-      status: model.files.some(({ status }) => status === 'FAILED') ? 'PARTIAL' : 'COMPLETE'
+      status: model.diagnostics.length || taint?.diagnostics?.length ||
+        model.files.some(({ status }) => status === 'FAILED') ? 'PARTIAL' : 'COMPLETE'
     }),
     getFile: (path) => files.get(path) ?? null,
     getParsedFile: (path) => asts.get(path) ?? null,
     getEntity: (id) => entities.get(id) ?? null,
     getSinkTaint: (id) => sinks.get(id) ?? null,
     getSinkDetails: (id) => sinkDetails.get(id) ?? null,
+    getSourceDetails: (id) => sourceDetails.get(id) ?? null,
+    getApiProvenance: (file, node) => modelContext?.getApiProvenance(file, node) ?? null,
+    getSinkProvenance: (id) => sinkDetails.get(id)?.signature?.api ?? modelContext?.sinkProvenance.get(id) ?? null,
     getVariableValues: (id) => variableValues.get(id) ?? null,
-    getRouteIdsForFlow: (sourceId, sinkId) => Object.freeze(resolveRouteIdsForFlow(programModel, sourceId, sinkId))
+    getBindingDetails: (id) => snapshot(modelContext?.bindingDetails.get(id) ?? null),
+    getExpressionDetails: (file, node) => snapshot(getExpressionDetails(programModel, file, node)),
+    getCallDetails: (file, node) => snapshot(getCallDetails(programModel, file, node)),
+    getRouteIdsForFlow: (sourceId, sinkId, relationships) =>
+      Object.freeze(resolveRouteIdsForFlow(programModel, sourceId, sinkId, relationships))
   });
   contexts.add(context);
   return context;
