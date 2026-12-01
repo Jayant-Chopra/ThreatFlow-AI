@@ -3,8 +3,14 @@ const { commonSafety, safetyFact } = require('./safetyFacts');
 const { resolveLocalCall } = require('./localCalls');
 const { buildModuleProvenance } = require('./moduleProvenance');
 const { findExpressRequests, isExpressReceiver } = require('./expressRequests');
+const { collectCookieConfiguration } = require('./cookieConfiguration');
+const { collectJwtVerification } = require('./jwtVerification');
+const { collectErrorExposure } = require('./errorExposure');
+const { collectRandomnessUsage } = require('./randomnessUsage');
+const { collectTlsConfiguration } = require('./tlsVerification');
 const { FUNCTION_OWNERSHIP_TYPES } = require('../contracts/relationshipTypes');
 const { serializeAnalyzerOutput } = require('../output/serializeAnalyzerOutput');
+const { collectCredentialEvidence, createEvidenceRedactor } = require('../output/safeEvidence');
 
 const { extractRoutes, getRouteContext } = require('../extractors/routeExtractor');
 const { extractFunctions, getFunctionContext } = require('../extractors/functionExtractor');
@@ -35,7 +41,7 @@ class ProgramModel {
   }
 
   toOutput(enabledRuleIds = []) {
-    return serializeAnalyzerOutput(this, enabledRuleIds);
+    return serializeAnalyzerOutput(this, enabledRuleIds, getProgramModelContext(this)?.redactEvidence);
   }
 }
 
@@ -77,6 +83,7 @@ function mergeDescriptors(a, b) {
 function buildProgramModel(parsedFiles, project = { name: 'unknown', path: '' }) {
   const programModel = new ProgramModel(project);
   const modelContext = {
+    parsedFiles: parsedFiles.filter((file) => file?.ast).map(({ file, ast }) => ({ file, ast })),
     entityFunctionIds: new Map(),
     routeIdsByFunctionId: new Map(),
     sinkDetails: new Map(),
@@ -157,6 +164,24 @@ function buildProgramModel(parsedFiles, project = { name: 'unknown', path: '' })
     }
   }
   const requests = findExpressRequests(parsedFiles, getApiProvenance, routesByNode, functionNodesById, functionIdsByBinding);
+  const getFunctionId = (node) => functionIdsByNode.get(node);
+  const credentials = collectCredentialEvidence(parsedFiles, getApiProvenance, getFunctionId);
+  const cookies = collectCookieConfiguration(parsedFiles, requests, getApiProvenance, getFunctionId);
+  const jwt = collectJwtVerification(parsedFiles, requests, getApiProvenance, getFunctionId);
+  const errors = collectErrorExposure(parsedFiles, requests, getApiProvenance, getFunctionId);
+  const tls = collectTlsConfiguration(parsedFiles, getApiProvenance, getFunctionId);
+  modelContext.redactEvidence = createEvidenceRedactor(new Set([
+    ...credentials.values, ...cookies.sensitiveValues, ...jwt.sensitiveValues, ...errors.sensitiveValues, ...tls.sensitiveValues
+  ]));
+  modelContext.credentialSites = credentials.sites.map((site) => ({
+    ...site, evidence: modelContext.redactEvidence(site.evidence)
+  }));
+  modelContext.cookieConfigurationSites = cookies.sites;
+  modelContext.jwtVerificationSites = jwt.sites;
+  modelContext.errorExposureSites = errors.sites;
+  modelContext.tlsConfigurationSites = tls.sites;
+  modelContext.randomnessSites = collectRandomnessUsage(parsedFiles, requests, programModel.routes,
+    getApiProvenance, functionIdsByBinding, functionIdsByNode);
   for (const parsedFile of parsedFiles) {
     const getOrigin = (node) => getApiProvenance(parsedFile.file, node);
     const sinks = extractSinks(parsedFile, programModel.sinks.length + 1, { getOrigin, requests });

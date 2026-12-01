@@ -46,16 +46,31 @@ test('exposes shared metadata only for implemented production rules', () => {
     ['PATH_TRAVERSAL', 'CWE-22'],
     ['SSRF', 'CWE-918'],
     ['XSS', 'CWE-79'],
-    ['NOSQL_INJECTION', 'CWE-943']
+    ['NOSQL_INJECTION', 'CWE-943'],
+    ['HARDCODED_CREDENTIALS', 'CWE-798'],
+    ['WEAK_CRYPTOGRAPHY', 'CWE-327'],
+    ['INSECURE_COOKIE_CONFIGURATION', 'CWE-614'],
+    ['INSECURE_JWT_VERIFICATION', 'CWE-347'],
+    ['ERROR_INFORMATION_EXPOSURE', 'CWE-209'],
+    ['INSECURE_RANDOMNESS', 'CWE-338'],
+    ['DISABLED_TLS_VERIFICATION', 'CWE-295']
   ];
   assert.deepEqual(IMPLEMENTED_RULE_IDS, expected.map(([type]) => type));
   for (const [type, cwe] of expected) {
     const metadata = getImplementedRuleMetadata(type);
     assert.equal(metadata.type, type);
-    assert.equal(metadata.detectionMethod, 'TAINT');
-    assert.deepEqual(metadata.cweIds, [cwe]);
+    if (type === 'INSECURE_COOKIE_CONFIGURATION') {
+      assert.equal(metadata.detectionMethod, 'CONFIGURATION');
+      assert.deepEqual(metadata.cweIds, [cwe, 'CWE-1004']);
+    } else {
+      const pattern = ['HARDCODED_CREDENTIALS', 'WEAK_CRYPTOGRAPHY', 'INSECURE_JWT_VERIFICATION',
+        'ERROR_INFORMATION_EXPOSURE', 'INSECURE_RANDOMNESS'].includes(type);
+      const strategy = type === 'DISABLED_TLS_VERIFICATION' ? 'CONFIGURATION' : pattern ? 'PATTERN' : 'TAINT';
+      assert.equal(metadata.detectionMethod, strategy);
+      assert.deepEqual(metadata.cweIds, [cwe]);
+    }
   }
-  assert.equal(getImplementedRuleMetadata('DISABLED_TLS_VERIFICATION'), null);
+  assert.equal(getImplementedRuleMetadata('PROTOTYPE_POLLUTION'), null);
   assert.equal(getImplementedRuleMetadata('UNKNOWN'), null);
 });
 
@@ -80,6 +95,6 @@ test('resolves only approved local severities and gives valid registry severity 
   assert.equal(getRegisteredRuleMetadata(nosql.type, [nosql]).severity, 'HIGH');
   assert.equal(getRegisteredRuleMetadata(nosql.type, [{ ...nosql, severity: 'MEDIUM' }]).severity, 'MEDIUM');
   assert.throws(() => getRegisteredRuleMetadata(nosql.type, [{ ...nosql, severity: null }]), /Invalid shared rule registry/);
-  const { severity: ignored, ...withoutSeverity } = getRegisteredRuleMetadata('DISABLED_TLS_VERIFICATION');
+  const { severity: ignored, ...withoutSeverity } = getRegisteredRuleMetadata('REDOS');
   assert.equal(Object.hasOwn(getRegisteredRuleMetadata(withoutSeverity.type, [withoutSeverity]), 'severity'), false);
 });

@@ -15,7 +15,7 @@ test('reports reflected HTML from cross-file values, templates, concatenation an
   assert.deepEqual(output, run('xss-vulnerable'));
   assert.deepEqual(validateAnalyzerOutput(output), { valid: true, errors: [] });
   assert.deepEqual(output.coverage.enabledRuleIds,
-    ['SQL_INJECTION', 'COMMAND_INJECTION', 'CODE_EXECUTION', 'OPEN_REDIRECT', 'PATH_TRAVERSAL', 'SSRF', 'XSS', 'NOSQL_INJECTION']);
+    ['SQL_INJECTION', 'COMMAND_INJECTION', 'CODE_EXECUTION', 'OPEN_REDIRECT', 'PATH_TRAVERSAL', 'SSRF', 'XSS', 'NOSQL_INJECTION', 'HARDCODED_CREDENTIALS', 'WEAK_CRYPTOGRAPHY', 'INSECURE_COOKIE_CONFIGURATION', 'INSECURE_JWT_VERIFICATION', 'ERROR_INFORMATION_EXPOSURE', 'INSECURE_RANDOMNESS', 'DISABLED_TLS_VERIFICATION']);
   assert.equal(output.coverage.status, 'COMPLETE');
   assert.equal(output.findings.length, 4);
   assert.equal(new Set(output.findings.map(({ flow }) => flow.sinkId)).size, 4);

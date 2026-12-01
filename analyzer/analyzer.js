@@ -2,7 +2,7 @@ const path = require('node:path');
 
 const { scanProject } = require('./scanner');
 const { parseDiscoveredFiles } = require('./parser');
-const { buildProgramModel } = require('./model/programModel');
+const { buildProgramModel, getProgramModelContext } = require('./model/programModel');
 const { analyzeTaint } = require('./taint/taintAnalyzer');
 const { buildInternalFindings } = require('./output/findingBuilder');
 const { sqlInjectionRule } = require('./rules/sqlInjection');
@@ -13,11 +13,19 @@ const { pathTraversalRule } = require('./rules/pathTraversal');
 const { ssrfRule } = require('./rules/ssrf');
 const { xssRule } = require('./rules/xss');
 const { nosqlInjectionRule } = require('./rules/nosqlInjection');
+const { hardcodedCredentialsRule } = require('./rules/hardcodedCredentials');
+const { weakCryptographyRule } = require('./rules/weakCryptography');
+const { insecureCookieConfigurationRule } = require('./rules/insecureCookieConfiguration');
+const { insecureJwtVerificationRule } = require('./rules/insecureJwtVerification');
+const { errorInformationExposureRule } = require('./rules/errorInformationExposure');
+const { insecureRandomnessRule } = require('./rules/insecureRandomness');
+const { disabledTlsVerificationRule } = require('./rules/disabledTlsVerification');
 const { createRuleRegistry } = require('./rules/ruleRegistry');
 
 const ruleRegistry = createRuleRegistry([
   sqlInjectionRule, commandInjectionRule, codeExecutionRule, openRedirectRule, pathTraversalRule, ssrfRule, xssRule,
-  nosqlInjectionRule
+  nosqlInjectionRule, hardcodedCredentialsRule, weakCryptographyRule, insecureCookieConfigurationRule, insecureJwtVerificationRule,
+  errorInformationExposureRule, insecureRandomnessRule, disabledTlsVerificationRule
 ]);
 
 function buildProjectIdentity(scanResult) {
@@ -31,7 +39,8 @@ function collectFindingCandidates(programModel, taintResult, parsedFiles = null)
   if (!programModel) {
     return [];
   }
-  return ruleRegistry.execute({ programModel, parsedFiles, taintResult: taintResult ?? analyzeTaint(programModel) });
+  const files = parsedFiles ?? getProgramModelContext(programModel)?.parsedFiles ?? [];
+  return ruleRegistry.execute({ programModel, parsedFiles: files, taintResult: taintResult ?? analyzeTaint(programModel) });
 }
 
 function analyzeProjectWithDiagnostics(projectPath, workingDirectory = process.cwd()) {
@@ -47,12 +56,10 @@ function analyzeProjectWithDiagnostics(projectPath, workingDirectory = process.c
     })
   });
 
-  return {
-    output: programModel.toOutput(ruleRegistry.listRules().map(({ id }) => id)),
-    parseErrors: parsedFiles
-      .filter((parsedFile) => parsedFile.error)
-      .map((parsedFile) => ({ file: parsedFile.file, error: parsedFile.error }))
-  };
+  const output = programModel.toOutput(ruleRegistry.listRules().map(({ id }) => id));
+  const parseErrors = parsedFiles.flatMap(({ error }, index) => error
+    ? [{ file: output.files[index].path, error }] : []);
+  return { output, parseErrors };
 }
 
 function analyzeProject(projectPath, workingDirectory = process.cwd()) {

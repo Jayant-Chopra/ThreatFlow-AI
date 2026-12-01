@@ -22,7 +22,7 @@ function formatFindingId(index) {
 function normalizeFindingType(type) {
   const normalizedType = Object.hasOwn(TYPE_ALIASES, type) ? TYPE_ALIASES[type] : type;
   if (!getRegisteredRuleMetadata(normalizedType)) {
-    throw new InvalidFindingCandidateError(`Unsupported finding type: ${type}`);
+    throw new InvalidFindingCandidateError('Unsupported finding type.');
   }
   return normalizedType;
 }
@@ -31,7 +31,7 @@ function normalizeSeverity(severity, type) {
   const value = severity ?? FINDING_TYPES[type]?.severity;
   const normalizedSeverity = typeof value === 'string' ? value.toUpperCase() : null;
   if (!SEVERITIES.has(normalizedSeverity)) {
-    throw new InvalidFindingCandidateError(`Unsupported finding severity: ${severity}`);
+    throw new InvalidFindingCandidateError('Unsupported finding severity.');
   }
   return normalizedSeverity;
 }
@@ -43,7 +43,7 @@ function resolveRoute(routeId, routesById) {
 
   const route = routesById.get(routeId);
   if (!route) {
-    throw new InvalidFindingCandidateError(`Finding references unknown route: ${routeId}`);
+    throw new InvalidFindingCandidateError('Finding references unknown route.');
   }
 
   return route.path === null ? null : `${route.method} ${route.path}`;
@@ -150,7 +150,7 @@ function buildInternalFindings(programModel, candidates, startIndex = 1, { requi
       throw new InvalidFindingCandidateError('Finding functionId must match the sink owner.');
     }
     if (functionId !== null && !functionIds.has(functionId)) {
-      throw new InvalidFindingCandidateError(`Finding references unknown function: ${functionId}`);
+      throw new InvalidFindingCandidateError('Finding references unknown function.');
     }
     const routeIds = resolveRouteIds(candidate, routesById);
     const confidence = candidate.confidence ?? (FINDING_TYPES[type] ? 'MEDIUM' : null);
@@ -161,7 +161,7 @@ function buildInternalFindings(programModel, candidates, startIndex = 1, { requi
     if (!isText(title)) {
       throw new InvalidFindingCandidateError('Finding candidate requires a non-empty title.');
     }
-    const severity = normalizeSeverity(candidate.severity, type);
+    const severity = normalizeSeverity(candidate.severity ?? metadata.severity, type);
     const { column } = candidate;
     if (column !== undefined && (!Number.isInteger(column) || column < 1)) {
       throw new InvalidFindingCandidateError('Finding column must be a positive integer when supplied.');

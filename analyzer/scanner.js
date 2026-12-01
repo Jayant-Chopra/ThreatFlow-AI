@@ -15,6 +15,8 @@ function normalizePath(filePath) {
   return filePath.replace(/\\/g, '/');
 }
 
+class ProjectPathError extends Error {}
+
 function validateProjectPath(projectPath, workingDirectory = process.cwd()) {
   if (!projectPath) {
     return { valid: false, message: 'A project path is required.' };
@@ -22,11 +24,11 @@ function validateProjectPath(projectPath, workingDirectory = process.cwd()) {
 
   const resolvedPath = path.resolve(workingDirectory, projectPath);
   if (!fs.existsSync(resolvedPath)) {
-    return { valid: false, message: `Project path does not exist: ${resolvedPath}` };
+    return { valid: false, message: 'Project path does not exist.' };
   }
 
   if (!fs.statSync(resolvedPath).isDirectory()) {
-    return { valid: false, message: `Project path is not a directory: ${resolvedPath}` };
+    return { valid: false, message: 'Project path is not a directory.' };
   }
 
   return { valid: true, path: resolvedPath };
@@ -35,7 +37,7 @@ function validateProjectPath(projectPath, workingDirectory = process.cwd()) {
 function scanProject(projectPath, workingDirectory = process.cwd()) {
   const validation = validateProjectPath(projectPath, workingDirectory);
   if (!validation.valid) {
-    throw new Error(validation.message);
+    throw new ProjectPathError(validation.message);
   }
 
   const files = [];
@@ -90,7 +92,7 @@ function main(argumentsList = process.argv.slice(2)) {
       }
     }
   } catch (error) {
-    console.error(error.message);
+    console.error(error instanceof ProjectPathError ? error.message : 'Analyzer failed before producing validated output.');
     return 1;
   }
 

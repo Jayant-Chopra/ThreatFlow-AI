@@ -1,7 +1,9 @@
 const { buildFindings } = require('../output/findingBuilder');
 const { createAnalysisContext } = require('../model/analysisContext');
 const { analyzeTaint } = require('../taint/taintAnalyzer');
-const { RULE_IDS } = require('./ruleMetadata');
+const { getImplementedRuleMetadata, RULE_IDS } = require('./ruleMetadata');
+
+const { severity = 'high' } = getImplementedRuleMetadata(RULE_IDS.SQL_INJECTION);
 
 const UNSAFE_SQL_OPERATIONS = new Set(['STRING_CONCATENATION', 'TEMPLATE_LITERAL']);
 
@@ -46,7 +48,7 @@ function run({ programModel, getSinkTaint, getRouteIdsForFlow }) {
       const routeIds = getRouteIdsForFlow(path.sourceId, sink.id, path?.relationships);
       candidates.push({
         type: RULE_IDS.SQL_INJECTION,
-        severity: 'high',
+        severity,
         sourceId: path.sourceId,
         sinkId: sink.id,
         nodeIds: [path.sourceId, ...path.relationships.map(({ to }) => to)],

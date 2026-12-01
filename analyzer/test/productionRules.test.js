@@ -30,7 +30,7 @@ test('production scan uses one registry execution and one shared taint analysis'
   });
   const taint = t.mock.method(taintModule, 'analyzeTaint');
   const { analyzeProject } = require('../analyzer');
-  const output = analyzeProject(path.join(__dirname, 'fixtures', 'phase4-mixed-vulnerable'));
+  const output = analyzeProject(path.join(__dirname, 'fixtures', 'phase5-mixed-vulnerable'));
 
   assert.equal(factory.mock.callCount(), 1);
   assert.equal(registryRuns, 1);
@@ -41,5 +41,6 @@ test('production scan uses one registry execution and one shared taint analysis'
   assert.ok(Object.isFrozen(context));
   assert.deepEqual(output.coverage.enabledRuleIds, IMPLEMENTED_RULE_IDS);
   assert.deepEqual(output.findings.map(({ type }) => type), IMPLEMENTED_RULE_IDS);
-  assert.ok(output.findings.every(({ flow }) => flow.nodeIds.length >= 2));
+  assert.equal(output.findings.filter(({ flow }) => flow?.nodeIds.length >= 2).length, 8);
+  assert.equal(output.findings.filter(({ flow }) => flow === null).length, 7);
 });

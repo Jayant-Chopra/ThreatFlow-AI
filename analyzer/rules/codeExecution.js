@@ -1,7 +1,9 @@
 const { buildFindings } = require('../output/findingBuilder');
 const { createAnalysisContext } = require('../model/analysisContext');
 const { analyzeTaint } = require('../taint/taintAnalyzer');
-const { RULE_IDS } = require('./ruleMetadata');
+const { getImplementedRuleMetadata, RULE_IDS } = require('./ruleMetadata');
+
+const { severity = 'high' } = getImplementedRuleMetadata(RULE_IDS.CODE_EXECUTION);
 
 const CODE_EXECUTION_SINK_NAMES = new Set(['eval', 'Function']);
 
@@ -44,7 +46,7 @@ function run({ programModel, getSinkTaint, getSinkDetails, getRouteIdsForFlow })
       const routeIds = getRouteIdsForFlow(sourceId, sink.id, path?.relationships);
       candidates.push({
         type: RULE_IDS.CODE_EXECUTION,
-        severity: 'high',
+        severity,
         sourceId,
         sinkId: sink.id,
         nodeIds: path && [sourceId, ...path.relationships.map(({ to }) => to)],

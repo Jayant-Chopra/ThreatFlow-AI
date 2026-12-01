@@ -27,7 +27,7 @@ for (const [fixture, expected] of Object.entries(expectations)) {
     const output = JSON.parse(json);
     assert.equal(output.schemaVersion, '2.0');
     assert.deepEqual(validateAnalyzerOutput(output), { valid: true, errors: [] });
-    assert.deepEqual(output.coverage, { status: expected.coverage, enabledRuleIds: ruleIds });
+    assert.deepEqual(output.coverage, { status: expected.coverage, enabledRuleIds: [...ruleIds, 'HARDCODED_CREDENTIALS', 'WEAK_CRYPTOGRAPHY', 'INSECURE_COOKIE_CONFIGURATION', 'INSECURE_JWT_VERIFICATION', 'ERROR_INFORMATION_EXPOSURE', 'INSECURE_RANDOMNESS', 'DISABLED_TLS_VERIFICATION'] });
     const registry = new Map(readContractJson('rule-registry.json').map((rule) => [rule.type, rule]));
     assert.ok(ruleIds.every((id) => registry.get(id)?.detectionMethod === 'TAINT'));
     assert.equal(output.summary.findingsFound, expected.count);

@@ -1,0 +1,184 @@
+{
+  "schemaVersion": "2.0",
+  "project": {
+    "name": "phase5-mixed-partial"
+  },
+  "files": [
+    {
+      "path": "app.js",
+      "language": "JavaScript",
+      "status": "PARSED"
+    },
+    {
+      "path": "broken.js",
+      "language": "JavaScript",
+      "status": "FAILED"
+    }
+  ],
+  "routes": [
+    {
+      "id": "route_001",
+      "method": "GET",
+      "path": "/fixture",
+      "file": "app.js",
+      "line": 4,
+      "handler": null
+    }
+  ],
+  "functions": [
+    {
+      "id": "func_001",
+      "name": null,
+      "file": "app.js",
+      "line": 4
+    }
+  ],
+  "sources": [
+    {
+      "id": "source_001",
+      "type": "HTTP_INPUT",
+      "expression": "request.query.destination",
+      "file": "app.js",
+      "line": 5,
+      "functionId": "func_001"
+    }
+  ],
+  "sinks": [
+    {
+      "id": "sink_001",
+      "type": "HTTP_REDIRECT",
+      "name": "response.redirect",
+      "file": "app.js",
+      "line": 5,
+      "functionId": "func_001"
+    }
+  ],
+  "variables": [
+    {
+      "id": "var_001",
+      "name": "express",
+      "file": "app.js",
+      "line": 1
+    },
+    {
+      "id": "var_002",
+      "name": "app",
+      "file": "app.js",
+      "line": 2
+    },
+    {
+      "id": "var_003",
+      "name": "password",
+      "file": "app.js",
+      "line": 3
+    }
+  ],
+  "relationships": [
+    {
+      "from": "source_001",
+      "to": "sink_001",
+      "type": "DATA_FLOW"
+    },
+    {
+      "from": "route_001",
+      "to": "func_001",
+      "type": "ROUTE_TO_FUNCTION"
+    },
+    {
+      "from": "func_001",
+      "to": "source_001",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_001",
+      "to": "sink_001",
+      "type": "FUNCTION_TO_SINK"
+    }
+  ],
+  "findings": [
+    {
+      "id": "finding_001",
+      "type": "OPEN_REDIRECT",
+      "severity": "MEDIUM",
+      "title": "Potential Open Redirect",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-601"
+      ],
+      "detectionMethod": "TAINT",
+      "file": "app.js",
+      "line": 5,
+      "source": "request.query.destination",
+      "sink": "response.redirect",
+      "route": "GET /fixture",
+      "routeIds": [
+        "route_001"
+      ],
+      "flow": {
+        "sourceId": "source_001",
+        "sinkId": "sink_001",
+        "nodeIds": [
+          "source_001",
+          "sink_001"
+        ]
+      },
+      "evidence": "Tainted HTTP input reaches an Express redirect destination without a verified relative destination guard."
+    },
+    {
+      "id": "finding_002",
+      "type": "HARDCODED_CREDENTIALS",
+      "severity": "HIGH",
+      "title": "Potential Hardcoded Credential",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-798"
+      ],
+      "detectionMethod": "PATTERN",
+      "file": "app.js",
+      "line": 3,
+      "source": null,
+      "sink": null,
+      "route": null,
+      "routeIds": [],
+      "flow": null,
+      "evidence": "A credential literal is present in the value assigned to password. Value: [REDACTED]."
+    }
+  ],
+  "diagnostics": [
+    {
+      "file": "broken.js",
+      "code": "PARSE_ERROR",
+      "message": "JavaScript parsing failed at line 1, column 20."
+    }
+  ],
+  "coverage": {
+    "status": "PARTIAL",
+    "enabledRuleIds": [
+      "SQL_INJECTION",
+      "COMMAND_INJECTION",
+      "CODE_EXECUTION",
+      "OPEN_REDIRECT",
+      "PATH_TRAVERSAL",
+      "SSRF",
+      "XSS",
+      "NOSQL_INJECTION",
+      "HARDCODED_CREDENTIALS",
+      "WEAK_CRYPTOGRAPHY",
+      "INSECURE_COOKIE_CONFIGURATION",
+      "INSECURE_JWT_VERIFICATION",
+      "ERROR_INFORMATION_EXPOSURE",
+      "INSECURE_RANDOMNESS",
+      "DISABLED_TLS_VERIFICATION"
+    ]
+  },
+  "summary": {
+    "filesAnalyzed": 1,
+    "routesFound": 1,
+    "functionsFound": 1,
+    "sourcesFound": 1,
+    "sinksFound": 1,
+    "variablesFound": 3,
+    "relationshipsFound": 4,
+    "findingsFound": 2
+  }
+}

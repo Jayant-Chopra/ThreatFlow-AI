@@ -45,7 +45,7 @@ test('Phase 4.0 corrects the labeled Phase 3 misses without changing the case la
     const output = analyzeProject(root);
     assert.deepEqual(validateAnalyzerOutput(output), { valid: true, errors: [] }, name);
     assert.deepEqual(output.coverage.enabledRuleIds,
-      [...productionIds, 'OPEN_REDIRECT', 'PATH_TRAVERSAL', 'SSRF', 'XSS', 'NOSQL_INJECTION'], name);
+      [...productionIds, 'OPEN_REDIRECT', 'PATH_TRAVERSAL', 'SSRF', 'XSS', 'NOSQL_INJECTION', 'HARDCODED_CREDENTIALS', 'WEAK_CRYPTOGRAPHY', 'INSECURE_COOKIE_CONFIGURATION', 'INSECURE_JWT_VERIFICATION', 'ERROR_INFORMATION_EXPOSURE', 'INSECURE_RANDOMNESS', 'DISABLED_TLS_VERIFICATION'], name);
     const vulnerable = label === 'TP' || label === 'FN';
     const observed = output.findings.map(({ type }) => type);
     assert.deepEqual(observed, vulnerable ? [productionIds[ruleIndex]] : [], name);

@@ -1,4 +1,5 @@
 const { getCallDetails, getExpressionDetails, getProgramModelContext, resolveRouteIdsForFlow } = require('./programModel');
+const { createEvidenceRedactor } = require('../output/safeEvidence');
 
 const contexts = new WeakSet();
 const entityCollections = ['routes', 'functions', 'variables', 'sources', 'sinks'];
@@ -77,11 +78,19 @@ function createAnalysisContext(inputs) {
     }),
     getFile: (path) => files.get(path) ?? null,
     getParsedFile: (path) => asts.get(path) ?? null,
+    redactEvidence: modelContext?.redactEvidence ?? createEvidenceRedactor(),
+    credentialSites: snapshot(modelContext?.credentialSites ?? []),
+    cookieConfigurationSites: snapshot(modelContext?.cookieConfigurationSites ?? []),
+    jwtVerificationSites: snapshot(modelContext?.jwtVerificationSites ?? []),
+    errorExposureSites: snapshot(modelContext?.errorExposureSites ?? []),
+    tlsConfigurationSites: snapshot(modelContext?.tlsConfigurationSites ?? []),
+    randomnessSites: snapshot(modelContext?.randomnessSites ?? []),
     getEntity: (id) => entities.get(id) ?? null,
     getSinkTaint: (id) => sinks.get(id) ?? null,
     getSinkDetails: (id) => sinkDetails.get(id) ?? null,
     getSourceDetails: (id) => sourceDetails.get(id) ?? null,
     getApiProvenance: (file, node) => modelContext?.getApiProvenance(file, node) ?? null,
+    hasApiModuleCall: (kind, module, file) => modelContext?.getApiProvenance.hasModuleCall(kind, module, file) ?? false,
     getSinkProvenance: (id) => sinkDetails.get(id)?.signature?.api ?? modelContext?.sinkProvenance.get(id) ?? null,
     getVariableValues: (id) => variableValues.get(id) ?? null,
     getBindingDetails: (id) => snapshot(modelContext?.bindingDetails.get(id) ?? null),

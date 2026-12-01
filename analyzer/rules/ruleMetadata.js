@@ -8,7 +8,14 @@ const RULE_IDS = Object.freeze({
   PATH_TRAVERSAL: 'PATH_TRAVERSAL',
   SSRF: 'SSRF',
   XSS: 'XSS',
-  NOSQL_INJECTION: 'NOSQL_INJECTION'
+  NOSQL_INJECTION: 'NOSQL_INJECTION',
+  HARDCODED_CREDENTIALS: 'HARDCODED_CREDENTIALS',
+  WEAK_CRYPTOGRAPHY: 'WEAK_CRYPTOGRAPHY',
+  INSECURE_COOKIE_CONFIGURATION: 'INSECURE_COOKIE_CONFIGURATION',
+  INSECURE_JWT_VERIFICATION: 'INSECURE_JWT_VERIFICATION',
+  ERROR_INFORMATION_EXPOSURE: 'ERROR_INFORMATION_EXPOSURE',
+  INSECURE_RANDOMNESS: 'INSECURE_RANDOMNESS',
+  DISABLED_TLS_VERIFICATION: 'DISABLED_TLS_VERIFICATION'
 });
 
 const IMPLEMENTED_RULE_IDS = Object.freeze(Object.values(RULE_IDS));
@@ -17,10 +24,17 @@ const LOCAL_SEVERITIES = Object.freeze({
   [RULE_IDS.PATH_TRAVERSAL]: 'HIGH',
   [RULE_IDS.SSRF]: 'HIGH',
   [RULE_IDS.XSS]: 'MEDIUM',
-  [RULE_IDS.NOSQL_INJECTION]: 'HIGH'
+  [RULE_IDS.NOSQL_INJECTION]: 'HIGH',
+  [RULE_IDS.HARDCODED_CREDENTIALS]: 'HIGH',
+  [RULE_IDS.WEAK_CRYPTOGRAPHY]: 'MEDIUM',
+  [RULE_IDS.INSECURE_COOKIE_CONFIGURATION]: 'MEDIUM',
+  [RULE_IDS.INSECURE_JWT_VERIFICATION]: 'HIGH',
+  [RULE_IDS.ERROR_INFORMATION_EXPOSURE]: 'MEDIUM',
+  [RULE_IDS.INSECURE_RANDOMNESS]: 'MEDIUM',
+  [RULE_IDS.DISABLED_TLS_VERIFICATION]: 'HIGH'
 });
-const VALID_SEVERITIES = new Set(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']);
 let registry;
+let validSeverities;
 
 function getRegisteredRuleMetadata(type, entries = (registry ??= readContractJson('rule-registry.json'))) {
   const matches = entries.filter((rule) => rule.type === type);
@@ -28,14 +42,16 @@ function getRegisteredRuleMetadata(type, entries = (registry ??= readContractJso
     return null;
   }
   const [entry] = matches;
+  validSeverities ??= new Set(readContractJson('schemas/analyzer.schema.json').properties.findings.items.properties.severity.enum);
+  const localSeverity = Object.hasOwn(LOCAL_SEVERITIES, type) ? LOCAL_SEVERITIES[type] : undefined;
   if (matches.length !== 1 || !['TAINT', 'PATTERN', 'CONFIGURATION', 'ADVANCED'].includes(entry.detectionMethod) ||
       !Array.isArray(entry.cweIds) ||
       entry.cweIds.length === 0 || entry.cweIds.some((id) => !/^CWE-\d+$/.test(id)) ||
-      (Object.hasOwn(entry, 'severity') && !VALID_SEVERITIES.has(entry.severity))) {
+      (Object.hasOwn(entry, 'severity') && !validSeverities.has(entry.severity)) ||
+      (localSeverity !== undefined && !validSeverities.has(localSeverity))) {
     throw new Error(`Invalid shared rule registry entry for ${type}`);
   }
 
-  const localSeverity = Object.hasOwn(LOCAL_SEVERITIES, type) ? LOCAL_SEVERITIES[type] : undefined;
   return {
     ...(localSeverity ? { severity: localSeverity } : {}),
     ...entry,
@@ -48,8 +64,8 @@ function getImplementedRuleMetadata(type) {
     return null;
   }
   const entry = getRegisteredRuleMetadata(type);
-  if (entry?.detectionMethod !== 'TAINT') {
-    throw new Error(`Expected one taint entry for ${type} in the shared rule registry`);
+  if (!entry) {
+    throw new Error(`Expected one entry for ${type} in the shared rule registry`);
   }
   return entry;
 }

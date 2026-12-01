@@ -739,21 +739,437 @@ and rule registry. A fresh checkout needs that pack supplied separately.
 ## Phase 5 implementation reference
 
 The seven entries below are mandatory and planned in the shared registry.
-It omits their severities. Confirm severity with the team before enabling
-any rule. Rules can reuse parsed Babel ASTs, lexical bindings, API
+It omits their severities. The approved analyzer-local fallbacks are listed
+below and validated against the schema 2.0 severity enum. A valid shared
+severity takes precedence. An invalid explicit value fails metadata
+validation. A missing value for a rule with no approved fallback requires
+an explicit severity decision. Hardcoded Credentials, Weak Cryptography,
+Insecure Cookie Configuration, Insecure JWT Verification, and Information
+Exposure Through Errors, Insecure Randomness, and Disabled TLS Certificate
+Verification are enabled. The analyzer now runs 15 production rules.
+
+Rules can reuse parsed Babel ASTs, lexical bindings, API
 provenance, and the common registration interface. Standalone findings
 should provide a parsed file, line, title, evidence, severity and
-confidence, with no fabricated source-to-sink flow.
+confidence, with null source, sink and flow. The builder validates optional
+internal function ownership. Schema 2.0 does not expose a standalone
+finding function ID. For multiple detections on one source line, include the
+one-based candidate column so the builder can distinguish their locations.
 
-| Registry ID and metadata | Recognition and test boundaries |
+| Registry ID and metadata | Local fallback | Recognition and test boundaries |
+| --- | --- | --- |
+| `HARDCODED_CREDENTIALS` · CWE-798 · PATTERN | HIGH | Tie a direct literal assignment or verified credential option to credential use. Test an inert synthetic literal against environment references and known placeholders. Redact literal values in evidence. Names alone can match fixtures or unrelated configuration. |
+| `WEAK_CRYPTOGRAPHY` · CWE-327 · PATTERN | MEDIUM | Resolve the Node crypto API and a literal algorithm in a security-sensitive call. Test weak and modern algorithms plus an unrelated lookalike. Non-security checksums require separate context. |
+| `INSECURE_COOKIE_CONFIGURATION` · CWE-614/CWE-1004 · CONFIGURATION | MEDIUM | Resolve Express response ownership and explicit cookie options. Test an insecure sensitive cookie and a hardened one, with preferences and unknown options as separate cases. Scope flag requirements to the cookie's purpose. |
+| `INSECURE_JWT_VERIFICATION` · CWE-347 · PATTERN | HIGH | Resolve the JWT package and establish whether decoded data is relied on for trust without verified integrity. Test trusted decode-only use separately from an unsafe trust decision and supported verification. Library option and algorithm semantics need bounded recognition. |
+| `ERROR_INFORMATION_EXPOSURE` · CWE-209 · PATTERN | MEDIUM | Connect an identifiable error object or stack field to a supported response. Test raw client-visible error details against generic responses and server-only logging. Unrelated objects with a `message` field need distinct handling. |
+| `INSECURE_RANDOMNESS` · CWE-338 · PATTERN | MEDIUM | Require evidence that unshadowed `Math.random` supplies a security-sensitive value. Test token generation against vetted randomness and non-security sampling. Variable names alone provide weak evidence. |
+| `DISABLED_TLS_VERIFICATION` · CWE-295 · CONFIGURATION | HIGH | Resolve supported TLS or HTTPS configuration and an explicit setting disabling verification. Test verified enabled and disabled configurations plus unrelated objects. Unknown agent options and runtime configuration remain separate. |
+
+### Hardcoded Credentials and safe evidence
+
+`HARDCODED_CREDENTIALS` runs as a standalone CWE-798 `PATTERN` rule.
+The shared registry omits severity and still lists its status as
+`PLANNED`. The approved analyzer-local `HIGH` fallback applies when
+severity is absent. A valid shared severity takes precedence.
+
+The shared static literal pass recognizes exact credential names on
+declarations, object properties, and simple assignments, including the
+right side of `||` or `??` in the credential slot. Ambiguous names such
+as `token` require an additional value signal or verified credential use.
+The rule also recognizes literal key inputs to proven
+`jsonwebtoken.sign` and `jsonwebtoken.verify` calls, including stable
+local variables used directly in that role. Supported MongoDB,
+PostgreSQL, MySQL, Redis, and AMQP URI schemes contribute a candidate
+when a password is embedded. Complete private-key blocks can also
+contribute a candidate. Explicit public PEM material, empty values,
+documented placeholder strings, environment references, and opaque
+secret-provider returns supply no literal finding. Dynamic references
+are outside this literal rule's assurance.
+
+Collecting the redaction corpus and potential sites in one pass keeps
+the material available for sanitizing any entity that repeats a secret.
+The rule receives only location and redacted evidence. The serializer removes recognized values from
+display strings using `[REDACTED]` and relabels affected file paths
+consistently across locations and diagnostics. JSON, verbose CLI diagnostics,
+and the public parse-error file list use that projection. Fatal CLI messages
+omit raw filesystem paths and unexpected error details.
+
+Trusted rules can use `context.redactEvidence(text)` when preparing evidence.
+Prefer describing the credential kind and source location without copying the
+literal into a candidate. The AST, provenance, and internal model can still
+contain raw values and must stay inside the analyzer. Publish only validated
+output for downstream AI or integration examples. Redaction occurs after
+detection, preserves relationships, and leaves IDs based on scan order and
+locations. The mechanism covers a bounded set of static literal forms.
+Short values are masked when delimited from identifier characters. Dynamic
+secrets, malformed-file contents, arbitrary encodings and transformations,
+and unnamed formats can evade recognition. Parser diagnostics omit source
+excerpts.
+
+### Weak Cryptography production rule
+
+`WEAK_CRYPTOGRAPHY` uses registry strategy `PATTERN`, CWE-327, and target
+`MANDATORY`. The shared entry remains `PLANNED` and omits severity. The
+approved local `MEDIUM` fallback applies only when the entry omits severity.
+
+The rule resolves builtin `crypto` or `node:crypto` provenance and reads
+the algorithm at argument 0. It supports literals, static templates, and
+chains of up to 16 stable local `const` aliases. It does not read keys,
+payloads, or output encodings as algorithm selectors. See the
+[Node crypto API](https://nodejs.org/api/crypto.html).
+
+| API | Classified selection and rationale |
 | --- | --- |
-| `HARDCODED_CREDENTIALS` · CWE-798 · PATTERN | Tie a direct literal assignment or verified credential option to credential use. Test an inert synthetic literal against environment references and known placeholders. Redact literal values in evidence. Names alone can match fixtures or unrelated configuration. |
-| `WEAK_CRYPTOGRAPHY` · CWE-327 · PATTERN | Resolve the Node crypto API and a literal algorithm in a security-sensitive call. Test weak and modern algorithms plus an unrelated lookalike. Non-security checksums require separate context. |
-| `INSECURE_COOKIE_CONFIGURATION` · CWE-614/CWE-1004 · CONFIGURATION | Resolve Express response ownership and explicit cookie options. Test an insecure sensitive cookie and a hardened one, with preferences and unknown options as separate cases. Scope flag requirements to the cookie's purpose. |
-| `INSECURE_JWT_VERIFICATION` · CWE-347 · PATTERN | Resolve the JWT package and establish whether decoded data is relied on for trust without verified integrity. Test trusted decode-only use separately from an unsafe trust decision and supported verification. Library option and algorithm semantics need bounded recognition. |
-| `ERROR_INFORMATION_EXPOSURE` · CWE-209 · PATTERN | Connect an identifiable error object or stack field to a supported response. Test raw client-visible error details against generic responses and server-only logging. Unrelated objects with a `message` field need distinct handling. |
-| `INSECURE_RANDOMNESS` · CWE-338 · PATTERN | Require evidence that unshadowed `Math.random` supplies a security-sensitive value. Test token generation against vetted randomness and non-security sampling. Variable names alone provide weak evidence. |
-| `DISABLED_TLS_VERIFICATION` · CWE-295 · CONFIGURATION | Resolve supported TLS or HTTPS configuration and an explicit setting disabling verification. Test verified enabled and disabled configurations plus unrelated objects. Unknown agent options and runtime configuration remain separate. |
+| `createHash`, `hash` | MD5 and SHA-1 on a narrowly identified credential input. Plain fast hashing of credentials supplies no password-specific work factor. These digests also lack adequate collision resistance for security use. The context signal is an exact password-like input name in a supported call or update, so ordinary checksums remain outside scope. |
+| `createHmac` | HMAC-MD5 is a legacy choice discouraged for new protocols. This does not equate HMAC-MD5 with unkeyed MD5 collision attacks. |
+| `createSign` | MD5 and SHA-1, including the supported RSA digest aliases, are weak choices for signature generation. Legacy verification is outside this rule. |
+| `createCipheriv` | Supported DES aliases select a withdrawn cipher with a small key space. TDEA aliases select encryption that NIST disallows for applying new protection. RC4 aliases select an obsolete stream cipher with documented statistical weaknesses. Legacy decryption is outside the detector. |
+
+References include [RFC 6151](https://www.rfc-editor.org/rfc/rfc6151.html),
+the [NIST SHA-1 policy](https://csrc.nist.gov/Projects/Hash-Functions/NIST-Policy-on-Hash-Functions),
+the [NIST TDEA withdrawal notice](https://csrc.nist.gov/News/2023/nist-to-withdraw-sp-800-67-rev-2),
+and [RFC 7465](https://www.rfc-editor.org/rfc/rfc7465.html).
+
+Findings are standalone and report a verified API and classified algorithm
+with no key material. The redactor also masks direct or stable-variable
+literal keys in supported cipher and HMAC key arguments if copied into public
+entity displays. Dynamic choices, external crypto libraries, configuration
+object selectors, higher-order hash wrappers, key lifecycle, and runtime
+algorithm availability remain outside scope. A modern algorithm selection
+supplies no finding under this rule and does not establish password storage
+or overall cryptographic safety.
+
+### Insecure Cookie Configuration production rule
+
+The registry defines `INSECURE_COOKIE_CONFIGURATION`, CWE-614 and CWE-1004,
+strategy `CONFIGURATION`, and target `MANDATORY`. The shared status remains
+`PLANNED` and the entry omits severity. The approved local `MEDIUM` fallback
+applies only when severity is absent.
+
+The matcher checks argument 2 of `response.cookie(name, value, options)`
+on a verified Express response. It restricts names to documented session
+and authentication forms such as `sid`, `connect.sid`, `sessionId`,
+`authToken`, `accessToken`, and `refreshToken`, including the corresponding
+separator variants. A verified `express-session` factory uses the nested
+`cookie` object in argument 0. Inline objects and single-use constant
+alias chains are supported. Unknown keys, property mutations, option
+spreads, and opaque configuration calls stay unresolved.
+
+For supported authentication cookies set through Express, omitted Secure
+and HttpOnly flags are off. For `express-session`, omitted Secure is off
+and omitted HttpOnly is on. Explicit false values and documented insecure
+defaults can produce one finding per configuration site, with all known
+flag issues in one evidence message. SameSite=None qualifies the Secure
+issue only when Secure is known off. The rule supplies no SameSite-only
+finding. `secure: 'auto'` and environment-dependent values remain
+unresolved. The rule does not verify HTTP exposure, HTTPS termination,
+proxy trust, cookie purpose outside the supported name set, or browser
+acceptance. See the [Express response reference](https://expressjs.com/en/4x/api/response/#res.cookie)
+and [express-session cookie options](https://expressjs.com/en/resources/middleware/session/#cookie).
+
+Findings have null source, sink, and flow. Known cookie values and literal
+session secrets, including supported secret arrays, go to the same output
+redactor used for credentials. Finding evidence describes flags and API
+context without copying the cookie value or secret.
+
+### Insecure JWT Verification production rule
+
+The registry defines `INSECURE_JWT_VERIFICATION`, CWE-347, strategy
+`PATTERN`, and target `MANDATORY`. The shared entry still says `PLANNED`
+and omits severity. Its approved local `HIGH` fallback applies only when
+the shared entry omits severity.
+
+The rule resolves imports and supported aliases of `jsonwebtoken.decode`
+and `jsonwebtoken.verify`. It recognizes an immutable decoded result
+assigned to a supported identity field on a verified Express request, or
+a decoded role or authorization field directly gating a call to the
+registered handler's continuation. This bounded analysis follows local
+constant aliases and static claim properties in the same handler.
+Informational decoding, signing, and direct use of verified claims do not
+produce findings in these patterns.
+
+For `verify(token, key, options)`, the rule requires a statically null
+or explicitly unbound undefined key and an explicit `none` entry in a
+resolved algorithms array. Inline configuration or single-use immutable
+option aliases are supported. This follows the documented unsigned-token
+opt-in in [jsonwebtoken's v9 migration notes](https://github.com/auth0/node-jsonwebtoken/wiki/Migration-Notes:-v8-to-v9).
+An omitted algorithms array or a dynamic key by itself supplies no finding.
+
+Findings describe local API or claim use and leave source, sink, and flow
+null. Literal tokens passed to supported decode and verify APIs, including
+supported constant aliases, feed the shared redactor. Signing secrets and
+key blocks use the existing credential redaction path. The matcher does
+not establish verification that may happen elsewhere, issuer or audience
+policy, key suitability, algorithm confusion, package version, or
+deployment exploitability. Other JWT libraries and opaque authorization
+helpers are outside scope.
+
+### Information Exposure Through Errors production rule
+
+The registry defines `ERROR_INFORMATION_EXPOSURE`, CWE-209, strategy
+`PATTERN`, and target `MANDATORY`. Its entry still says `PLANNED` and
+omits severity. The approved local `MEDIUM` fallback applies only when
+the shared entry omits severity.
+
+The detector recognizes lexical catch parameters and the error parameter
+of verified four-argument Express error middleware. It checks argument 0
+of a proven response `json` or `send` call, including a directly chained
+literal `status`. It follows supported local aliases, one preceding
+assignment in the same block, explicit object and array fields,
+interpolations, and conditional body alternatives. The supported field
+names include stack, message, SQL details, and selected system metadata.
+Findings identify the field names and response API without quoting values or
+implying that every runtime error message contains secrets.
+
+Server logging and generic or explicitly constructed public messages fall
+outside the matcher. Sending a raw error object supplies no finding by
+itself because its enumerable properties or custom serializer are unknown.
+The detector skips the consequent of a direct, unshadowed
+`process.env.NODE_ENV === 'development'` check within the same function.
+This scoped exception does not validate deployment configuration. See the
+[Express error-handling guide](https://expressjs.com/en/guide/error-handling/).
+
+Findings are standalone. Catch parameters and middleware errors never
+become synthetic HTTP sources. Supported literal throw messages and
+literal arguments to unshadowed built-in Error constructors are added to
+the public-output redactor. Opaque serializers, arbitrary helper calls,
+computed field names, alternate logging or response frameworks, and
+unmodeled runtime errors remain outside scope.
+
+### Insecure Randomness production rule
+
+The registry defines `INSECURE_RANDOMNESS`, CWE-338, strategy `PATTERN`,
+and target `MANDATORY`. Its entry still says `PLANNED` and omits severity.
+The approved local `MEDIUM` fallback applies only when severity is absent.
+
+The rule traces direct calls to unshadowed global `Math.random` into
+verified Express authentication or session cookie values, selected JSON
+fields on recognized login, reset, and verification routes,
+`jsonwebtoken.sign` key argument 1, or Node `createCipheriv` IV argument 2.
+The route and field must both match the supported JSON pattern. A
+token-like name in an animation or ordinary response supplies no finding.
+Supported cryptographic generators are outside the rule's weak source set.
+See [ECMAScript Math.random](https://tc39.es/ecma262/multipage/numbers-and-dates.html#sec-math.random)
+and the [Node crypto API](https://nodejs.org/api/crypto.html).
+
+Tracing follows supported lexical aliases, one preceding same-block
+assignment, selected arithmetic and string operations, static properties,
+and direct simple helper calls, including local imports. Each candidate
+input has a 512-visit budget, a depth limit of 24, and at most four helper
+frames. Cycles, dynamic generators, opaque functions, unmodeled
+transformations, and context outside the supported APIs remain unresolved.
+The rule reports an observed use site without copies of generated values,
+source IDs, sink IDs, or taint paths. It does not measure entropy, assess
+token lifetime or length, or establish mode-specific nonce requirements.
+
+### Disabled TLS Certificate Verification production rule
+
+The shared registry defines `DISABLED_TLS_VERIFICATION`, CWE-295,
+strategy `CONFIGURATION`, and target `MANDATORY`. Its entry still says
+`PLANNED` and omits severity. The approved local `HIGH` fallback applies
+only when the shared entry omits severity.
+
+| Verified configuration | Supported form |
+| --- | --- |
+| Node HTTPS request or get | Options-first or a static HTTPS URL followed by options. |
+| Node TLS connect | Options-first or a literal port and optional literal host followed by options. |
+| Node HTTPS Agent | Constructor options. A supported agent linked to a Node HTTPS `agent` or Axios `httpsAgent` property adds context to the constructor finding. |
+| Node process environment | Simple assignment of the string `'0'` to the known environment key on the global or a verified Node process object. |
+
+The options matcher requires explicit Boolean false for
+`rejectUnauthorized`. It supports static literals and single-use constant
+option or agent aliases. Axios direct calls and supported `get`, `post`,
+`request`, and `create` configurations can supply the linked agent.
+Unknown options, client wrappers, mutations, and computed or spread
+configuration objects fall outside the verified scope.
+
+The rule excludes server-side TLS, plain HTTP, custom certificate
+authorities, unknown callbacks and options, and omitted or explicitly
+enabled verification. A recognized development guard adds context
+without suppressing the finding. Findings are standalone, one per
+configuration site, with no public source, sink, or flow. Supported
+literal TLS material is passed to the shared redactor and omitted from
+evidence. Runtime TLS behavior and deployment remain unverified.
+See [Node TLS](https://nodejs.org/api/tls.html#tlsconnectoptions-callback),
+[Node HTTPS](https://nodejs.org/api/https.html),
+[Node environment options](https://nodejs.org/api/cli.html#node_tls_reject_unauthorizedvalue),
+and [Axios request config](https://axios-http.com/docs/req_config).
+
+## Phase 5 mixed integration verification
+
+Run `node --test analyzer/test/phase5Integration.test.js analyzer/test/productionRules.test.js`
+from the repository root. The [reviewed manifest](../test/fixtures/phase5-expectations.json)
+was written from the fixture source before the first scan. Each row records
+rule ID, file, line, severity, route, and expected witness. A null witness
+means standalone, `direct` means source and sink only, and a filename
+identifies an intermediate definition in the sink file or a helper module.
+The test checks both repeated CLI executions and validates their output.
+
+| Fixture | Coverage | Flow | Standalone | Severity counts |
+| --- | --- | ---: | ---: | --- |
+| `phase5-mixed-vulnerable` | Complete | 8 | 7 | 9 HIGH, 6 MEDIUM |
+| `phase5-mixed-safe` | Complete | 0 | 0 | None |
+| `phase5-mixed-partial` | Partial | 1 | 1 | 1 HIGH, 1 MEDIUM |
+| `phase5-cross-strategy` | Complete | 2 | 2 | 2 HIGH, 2 MEDIUM |
+| `phase5-redaction` | Partial | 3 | 3 | 5 HIGH, 1 MEDIUM |
+
+The mixed scan exercises all fifteen rules using a single production
+registry execution, a shared model and context, and one taint computation.
+The cross-strategy scan preserves independent findings on one line and
+collapses converging redirect witnesses. Partial scans retain valid flow
+and standalone findings while omitting entities from malformed files.
+The safe fixture checks the supported patterns and provides no assurance
+about runtime infrastructure, secret values, or opaque provider behavior.
+
+The [retained redaction example](../contracts/examples/phase5-redaction.json)
+is generated CLI output. Its synthetic marker values are absent from the
+public payload and verbose diagnostics. It retains six verified findings
+and a parse diagnostic with a consistent redacted file reference.
+
+## Phase 5 controlled accuracy and performance
+
+Run `node --test analyzer/test/phase5Accuracy.test.js` for the expanded
+case-level evaluation. It combines the unchanged 88 Phase 4 labels with
+77 new labels in [phase5-accuracy.js](../test/fixtures/phase5-accuracy.js).
+The new cases were labeled before their first evaluation. The runner emits
+one JSON record per case, including the source fixture, rationale, target
+rule result, coverage, and flow or standalone representation. A case
+counts once for its target rule. Unrelated findings do not earn credit.
+Missing findings under partial coverage and manually labeled unknowns
+stay outside binary metrics. No separate holdout was selected.
+
+| Evaluation | TP | FP | TN | FN | Unsupported | Precision / Recall / F1 |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Original 15 cases, current replay | 7 | 0 | 6 | 0 | 2 | 100% / 100% / 100% |
+| Phase 4 88 cases, current replay | 40 | 0 | 40 | 0 | 8 | 100% / 100% / 100% |
+| Expanded 165 cases | 75 | 0 | 75 | 0 | 15 | 100% / 100% / 100% |
+
+Each of the fifteen rules had five TP, five TN, zero FP and FN, and one
+unsupported case in the expanded evaluation. All metric denominators
+were nonzero. Undefined metrics would be emitted as null. Unsupported
+cases were 9.1% of the expanded dataset. They include opaque calls and
+generators, dynamic configurations, runtime DNS and symlinks, unknown
+serialization or template behavior, and unresolved API provenance.
+The datasets differ in composition. These results characterize only
+the controlled supported cases.
+
+The provenance index now records modules used by resolved call sites.
+The analyzer uses it to skip unnecessary JWT and Weak Cryptography
+traversals and to avoid cookie or randomness collection when their
+required contexts cannot be present. The production registry still
+shares one context and one taint computation. The benchmark reuses the
+Phase 4 workloads, three warmups and seven measured runs on Windows x64
+with Node 24.13.0. It measures in-process parsing, model building,
+taint, and rule dispatch, excluding file I/O and serialization.
+
+| Workload | Phase 4 median ms | Phase 5 before ms | Phase 5 after ms |
+| --- | ---: | ---: | ---: |
+| 1 file, 140 bytes | 2.11 | 3.38 | 2.01 |
+| 8 files, 1,120 bytes | 9.80 | 14.73 | 9.37 |
+| 32 files, 4,502 bytes | 28.35 | 65.94 | 31.16 |
+| Deep chain, 2,070 bytes | 23.69 | 31.42 | 21.21 |
+| Recursion, 97 bytes | 1.18 | 1.59 | 0.80 |
+| Cycle, 85 bytes | 0.72 | 1.25 | 0.81 |
+
+Deep and recursive traces retained the expected `RULE_INCOMPLETE` and
+`CALL_ANALYSIS_LIMIT` diagnostics. Cyclic tracing terminated. These are
+small workloads measured in separate runs and do not establish a
+production-scale performance bound.
+
+Phase 5 verification added redaction of decoded URI userinfo copies and
+tests for escaped literal copies across public output. It also verifies
+that a valid published severity overrides the historical HIGH default for
+the three baseline rules. The twelve later entries omit shared severity and
+still say `PLANNED` even though they run in production. Their approved
+fallbacks apply only when severity is missing. Registry publication and
+status reconciliation remain team coordination items.
+
+## Phase 5 handover
+
+The analyzer builds a Program Model from parsed JavaScript and verified
+library provenance. One production registry executes the rules through a
+shared read-only context. Bounded taint tracing supplies ordered paths,
+and static pattern and configuration collection supplies location-based
+evidence. The common Finding Builder deduplicates both forms. Serialization
+redacts sensitive display values and validates schema 2.0 and references.
+
+| Enabled ID | CWE | Strategy | Current severity |
+| --- | --- | --- | --- |
+| `SQL_INJECTION` | CWE-89 | TAINT | HIGH |
+| `COMMAND_INJECTION` | CWE-78 | TAINT | HIGH |
+| `CODE_EXECUTION` | CWE-95 | TAINT | HIGH |
+| `OPEN_REDIRECT` | CWE-601 | TAINT | MEDIUM |
+| `PATH_TRAVERSAL` | CWE-22 | TAINT | HIGH |
+| `SSRF` | CWE-918 | TAINT | HIGH |
+| `XSS` | CWE-79 | TAINT | MEDIUM |
+| `NOSQL_INJECTION` | CWE-943 | TAINT | HIGH |
+| `HARDCODED_CREDENTIALS` | CWE-798 | PATTERN | HIGH |
+| `WEAK_CRYPTOGRAPHY` | CWE-327 | PATTERN | MEDIUM |
+| `INSECURE_COOKIE_CONFIGURATION` | CWE-614, CWE-1004 | CONFIGURATION | MEDIUM |
+| `INSECURE_JWT_VERIFICATION` | CWE-347 | PATTERN | HIGH |
+| `ERROR_INFORMATION_EXPOSURE` | CWE-209 | PATTERN | MEDIUM |
+| `INSECURE_RANDOMNESS` | CWE-338 | PATTERN | MEDIUM |
+| `DISABLED_TLS_VERIFICATION` | CWE-295 | CONFIGURATION | HIGH |
+
+The shared registry supplies types, CWE IDs, strategies, and targets. It
+omits severity and still labels the 12 additions `PLANNED`. The three
+original rules retain their historical HIGH default. The other twelve use
+the individually approved fallbacks in `ruleMetadata.js`. Valid shared
+severity takes precedence. The operational inventory comes from
+`coverage.enabledRuleIds`. Team publication and metadata reconciliation
+remain pending. The schema and registry under
+`contracts/threatflow-contracts/` remain untracked runtime dependencies.
+
+The [generated examples](../contracts/examples/) are
+`phase5-mixed-vulnerable.json`, `phase5-mixed-safe.json`,
+`phase5-mixed-partial.json`, `phase5-cross-strategy.json`,
+`phase5-standalone.json`, and the existing `phase5-redaction.json`.
+The standalone example comes from `credentials-vulnerable`. The other
+examples use their matching fixture directories. From the repository root,
+run `node analyzer/scanner.js analyzer/test/fixtures/<fixture>` to
+reproduce standard output. Keep historical examples separate from current
+runtime results.
+
+- **Jayant, backend and AI.** Accept schema 2.0 and use the emitted
+  finding type, CWE IDs, severity and confidence. IDs are deterministic
+  for equivalent inputs and scan settings and can change across edits.
+  Preserve diagnostics and retained findings under `PARTIAL`. Handle
+  null flow and optional route evidence. Send validated redacted evidence
+  to logs, storage, APIs, reports, and LLM requests. Raw ASTs, source text,
+  internal model state, and exception objects can contain secrets.
+  Explanations should stay within the observed evidence and scan scope.
+- **Ravish, graph engine.** Use the generated analyzer examples as input.
+  Join flow nodes using existing ordered relationship edges and resolve
+  function ownership through entities. For standalone findings, display
+  the genuine file, line, and optional route association with null flow.
+  Preserve distinct IDs for findings that share a line. Compute
+  finding-level severity totals from the findings. The analyzer summary
+  supplies counts of entities and findings. Retain verified paths from
+  partial scans. The current graph engine still expects analyzer schema 1.0.
+- **Frontend.** Display the enabled inventory and payload severity,
+  confidence, redacted evidence, and complete or partial coverage.
+  Standalone findings remain visible when an attack path is unavailable.
+  Zero findings means the enabled rules emitted none in the modeled scope.
+
+Backend, graph, frontend, and AI integration have not been verified as
+one application. The complete Phase 5 analyzer suite passed 268 tests.
+
+## Phase 6 implementation reference
+
+The five shared entries below are `ADVANCED`, targeted at `FULL`, and
+marked `PLANNED`. Each omits severity. No local fallback is authorized.
+Implementation can use the shared frozen AST, bindings, provenance,
+sources, and existing verified flows. Use standalone evidence whenever
+the analyzer cannot establish a genuine ordered source-to-sink witness.
+
+| Registry ID | CWE | Bounded starting scope and regression cases |
+| --- | --- | --- |
+| `PROTOTYPE_POLLUTION` | CWE-1321 | Reuse computed-key and object-alias facts. Establish verified write or merge targets and key handling. Test modeled untrusted configuration keys reaching a relevant shared-object write versus fixed properties, null-prototype containers, and verified key filtering. Dynamic merges and unsupported aliases can hide writes. Use flow only if the write and ordered source path are established. |
+| `REDOS` | CWE-1333 | Use literal regex ASTs, verified RegExp construction, and modeled input roles. Add a bounded static pattern classifier and trace input at supported methods. Test synthetic ambiguous repetition versus bounded patterns and fixed small inputs. Avoid inferring runtime complexity from syntax alone. Static pattern evidence can be standalone. |
+| `MASS_ASSIGNMENT` | CWE-915 | Extend verified persistence signatures to distinguish update or creation payloads from filters. Reuse object-property tracking and require evidence of sensitive field exposure. Test broad input binding versus a fixed allowed field projection. Schema policies, aliases, and field allowlists need bounded modeling. Use a flow only for an established input-to-write witness. |
+| `UNSAFE_DESERIALIZATION` | CWE-502 | Resolve a supported parser's actual package and options, then distinguish data-only modes from modes capable of unsafe type reconstruction. Test both safe and unsafe configurations, and unrelated functions named parse. Library versions and opaque loaders need separate scope. Configuration evidence can be standalone. |
+| `UNRESTRICTED_FILE_UPLOAD` | CWE-434 | Reuse Express middleware ownership and upload metadata provenance. Verify the upload middleware, storage handling, and supported restrictions. Test a proven permissive upload configuration versus bounded size and type controls. File extensions and client metadata alone do not establish content validation. Prefer standalone configuration findings until a genuine upload flow is modeled. |
 
 ## Phase 3 integration example
 

@@ -74,20 +74,23 @@ function findExpressRequests(parsedFiles, getApiProvenance, routesByNode, functi
   return requests;
 }
 
-function isExpressResponse(value, requests, getOrigin, seen = new Set()) {
+function isExpressParameter(value, requests, getOrigin, field, seen = new Set()) {
   if (!value.isIdentifier() || seen.size >= 32) {
     return false;
   }
   const binding = value.scope.getBinding(value.node.name);
   if (!binding?.constant || seen.has(binding) ||
-      getOrigin(value.node)?.reason === 'cyclic-or-mutated-binding') {
+      (field === 'responseParameter' && getOrigin(value.node)?.reason === 'cyclic-or-mutated-binding')) {
     return false;
   }
-  if (requests.get(binding.scope.path.node)?.responseParameter === binding.identifier) {
+  if (requests.get(binding.scope.path.node)?.[field] === binding.identifier) {
     return true;
   }
   return binding.path.isVariableDeclarator() && binding.path.node.start < value.node.start &&
-    isExpressResponse(binding.path.get('init'), requests, getOrigin, new Set([...seen, binding]));
+    isExpressParameter(binding.path.get('init'), requests, getOrigin, field, new Set([...seen, binding]));
 }
 
-module.exports = { findExpressRequests, isExpressReceiver, isExpressResponse };
+const isExpressResponse = (value, requests, getOrigin) => isExpressParameter(value, requests, getOrigin, 'responseParameter');
+const isExpressRequest = (value, requests, getOrigin) => isExpressParameter(value, requests, getOrigin, 'parameter');
+
+module.exports = { findExpressRequests, isExpressReceiver, isExpressRequest, isExpressResponse };

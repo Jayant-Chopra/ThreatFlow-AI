@@ -255,9 +255,12 @@ function buildModuleProvenance(parsedFiles, functionIdsByBinding, functionIdsByN
   const exportsByFile = new Map([...files].map(([file, ast]) =>
     [file, collectExports(ast, functionIdsByBinding, functionIdsByNode)]));
   const byFile = new Map();
+  const callModulesByFile = new Map();
+  const projectCallModules = new Set();
   const key = (node) => `${node.type}:${node.start}:${node.end}`;
   for (const [file, ast] of files) {
     const records = new Map();
+    const callModules = new Set();
     const resolve = createResolver(file, files);
     function record(expression, origin) {
       const member = origin.memberPath;
@@ -280,13 +283,23 @@ function buildModuleProvenance(parsedFiles, functionIdsByBinding, functionIdsByN
             (callee.isIdentifier({ name: 'require' }) && !callee.scope.getBinding('require'))) {
           record(expression, resolve(expression));
         } else {
-          record(expression, resolve(callee));
+          const origin = resolve(callee);
+          record(expression, origin);
+          if (origin.kind === 'builtin' || origin.kind === 'package') {
+            const moduleKey = `${origin.kind}:${origin.module}`;
+            callModules.add(moduleKey);
+            projectCallModules.add(moduleKey);
+          }
         }
       }
     });
     byFile.set(file, records);
+    callModulesByFile.set(file, callModules);
   }
-  return (file, node) => node ? byFile.get(file)?.get(key(node)) ?? null : null;
+  const getProvenance = (file, node) => node ? byFile.get(file)?.get(key(node)) ?? null : null;
+  getProvenance.hasModuleCall = (kind, module, file) =>
+    (file === undefined ? projectCallModules : callModulesByFile.get(file))?.has(`${kind}:${module}`) ?? false;
+  return getProvenance;
 }
 
 module.exports = { buildModuleProvenance };

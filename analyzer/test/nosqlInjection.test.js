@@ -13,7 +13,8 @@ test('reports structured filters, computed keys and interpreted fields from veri
   assert.deepEqual(validateAnalyzerOutput(output), { valid: true, errors: [] });
   assert.equal(output.coverage.status, 'COMPLETE');
   assert.deepEqual(output.coverage.enabledRuleIds, [
-    'SQL_INJECTION', 'COMMAND_INJECTION', 'CODE_EXECUTION', 'OPEN_REDIRECT', 'PATH_TRAVERSAL', 'SSRF', 'XSS', 'NOSQL_INJECTION'
+    'SQL_INJECTION', 'COMMAND_INJECTION', 'CODE_EXECUTION', 'OPEN_REDIRECT', 'PATH_TRAVERSAL', 'SSRF', 'XSS',
+    'NOSQL_INJECTION', 'HARDCODED_CREDENTIALS', 'WEAK_CRYPTOGRAPHY', 'INSECURE_COOKIE_CONFIGURATION', 'INSECURE_JWT_VERIFICATION', 'ERROR_INFORMATION_EXPOSURE', 'INSECURE_RANDOMNESS', 'DISABLED_TLS_VERIFICATION'
   ]);
   assert.deepEqual(output.findings.map(({ sink, source }) => [sink, source]), [
     ['collection.findOne', 'request.body.filter'],

@@ -14,7 +14,7 @@ function definition(overrides = {}) {
 test('defines all four registry strategies without enabling planned rules', () => {
   const rules = defineRules([
     definition(),
-    definition({ id: 'HARDCODED_CREDENTIALS', detectionMethod: 'PATTERN', requires: ['parsedFiles'] }),
+    definition({ id: 'INSECURE_RANDOMNESS', detectionMethod: 'PATTERN', requires: ['parsedFiles'] }),
     definition({ id: 'DISABLED_TLS_VERIFICATION', detectionMethod: 'CONFIGURATION', requires: [] }),
     definition({ id: 'REDOS', detectionMethod: 'ADVANCED', requires: ['parsedFiles', 'taintResult'] })
   ]);
@@ -25,7 +25,9 @@ test('defines all four registry strategies without enabling planned rules', () =
     assert.ok(Object.isFrozen(rule.metadata.cweIds));
   }
   assert.ok(getImplementedRuleMetadata(rules[0].id));
-  assert.ok(rules.slice(1).every(({ id }) => getImplementedRuleMetadata(id) === null));
+  assert.ok(getImplementedRuleMetadata(rules[1].id));
+  assert.ok(getImplementedRuleMetadata(rules[2].id));
+  assert.equal(getImplementedRuleMetadata(rules[3].id), null);
 });
 
 test('rejects malformed definitions and duplicate rule IDs', () => {
