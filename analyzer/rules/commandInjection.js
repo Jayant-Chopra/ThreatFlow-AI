@@ -1,5 +1,5 @@
 const { buildFindings } = require('../output/findingBuilder');
-const { resolveRouteIdsForFlow } = require('../model/programModel');
+const { createAnalysisContext } = require('../model/analysisContext');
 const { analyzeTaint } = require('../taint/taintAnalyzer');
 const { RULE_IDS } = require('./ruleMetadata');
 
@@ -17,13 +17,7 @@ function describeCommandOperation(operations = []) {
   return 'a tainted command argument';
 }
 
-function collectCommandInjectionCandidates(programModel, taintResult = null) {
-  if (!programModel) {
-    return [];
-  }
-
-  const taint = taintResult ?? analyzeTaint(programModel);
-  const taintBySinkId = new Map(taint.sinks.map((sinkTaint) => [sinkTaint.sinkId, sinkTaint]));
+function run({ programModel, getSinkTaint, getRouteIdsForFlow }) {
   const candidates = [];
   const findingKeys = new Set();
 
@@ -32,7 +26,7 @@ function collectCommandInjectionCandidates(programModel, taintResult = null) {
       continue;
     }
 
-    const commandArgument = taintBySinkId.get(sink.id)?.arguments[0];
+    const commandArgument = getSinkTaint(sink.id)?.arguments[0];
     if (!commandArgument?.isTainted) {
       continue;
     }
@@ -45,7 +39,7 @@ function collectCommandInjectionCandidates(programModel, taintResult = null) {
       findingKeys.add(key);
       const path = commandArgument.paths.find((entry) => entry.sourceId === sourceId);
 
-      const routeIds = resolveRouteIdsForFlow(programModel, sourceId, sink.id);
+      const routeIds = getRouteIdsForFlow(sourceId, sink.id);
       candidates.push({
         type: RULE_IDS.COMMAND_INJECTION,
         severity: 'high',
@@ -62,8 +56,22 @@ function collectCommandInjectionCandidates(programModel, taintResult = null) {
   return candidates;
 }
 
+const commandInjectionRule = {
+  id: RULE_IDS.COMMAND_INJECTION,
+  detectionMethod: 'TAINT',
+  requires: ['taintResult'],
+  run
+};
+
+function collectCommandInjectionCandidates(programModel, taintResult = null) {
+  if (!programModel) {
+    return [];
+  }
+  return run(createAnalysisContext({ programModel, taintResult: taintResult ?? analyzeTaint(programModel) }));
+}
+
 function evaluateCommandInjection(programModel, taintResult = null, startIndex = 1) {
   return buildFindings(programModel, collectCommandInjectionCandidates(programModel, taintResult), startIndex);
 }
 
-module.exports = { collectCommandInjectionCandidates, evaluateCommandInjection };
+module.exports = { commandInjectionRule, collectCommandInjectionCandidates, evaluateCommandInjection };

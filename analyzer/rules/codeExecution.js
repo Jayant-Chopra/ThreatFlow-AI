@@ -1,5 +1,5 @@
 const { buildFindings } = require('../output/findingBuilder');
-const { resolveRouteIdsForFlow } = require('../model/programModel');
+const { createAnalysisContext } = require('../model/analysisContext');
 const { analyzeTaint } = require('../taint/taintAnalyzer');
 const { RULE_IDS } = require('./ruleMetadata');
 
@@ -13,13 +13,7 @@ function getExecutableArgument(sink, sinkTaint) {
   return sinkTaint.arguments.at(-1) ?? null;
 }
 
-function collectCodeExecutionCandidates(programModel, taintResult = null) {
-  if (!programModel) {
-    return [];
-  }
-
-  const taint = taintResult ?? analyzeTaint(programModel);
-  const taintBySinkId = new Map(taint.sinks.map((sinkTaint) => [sinkTaint.sinkId, sinkTaint]));
+function run({ programModel, getSinkTaint, getRouteIdsForFlow }) {
   const candidates = [];
   const findingKeys = new Set();
 
@@ -28,7 +22,7 @@ function collectCodeExecutionCandidates(programModel, taintResult = null) {
       continue;
     }
 
-    const executableArgument = getExecutableArgument(sink, taintBySinkId.get(sink.id) ?? { arguments: [] });
+    const executableArgument = getExecutableArgument(sink, getSinkTaint(sink.id) ?? { arguments: [] });
     if (!executableArgument?.isTainted) {
       continue;
     }
@@ -41,7 +35,7 @@ function collectCodeExecutionCandidates(programModel, taintResult = null) {
       findingKeys.add(key);
       const path = executableArgument.paths.find((entry) => entry.sourceId === sourceId);
 
-      const routeIds = resolveRouteIdsForFlow(programModel, sourceId, sink.id);
+      const routeIds = getRouteIdsForFlow(sourceId, sink.id);
       candidates.push({
         type: RULE_IDS.CODE_EXECUTION,
         severity: 'high',
@@ -58,8 +52,22 @@ function collectCodeExecutionCandidates(programModel, taintResult = null) {
   return candidates;
 }
 
+const codeExecutionRule = {
+  id: RULE_IDS.CODE_EXECUTION,
+  detectionMethod: 'TAINT',
+  requires: ['taintResult'],
+  run
+};
+
+function collectCodeExecutionCandidates(programModel, taintResult = null) {
+  if (!programModel) {
+    return [];
+  }
+  return run(createAnalysisContext({ programModel, taintResult: taintResult ?? analyzeTaint(programModel) }));
+}
+
 function evaluateCodeExecution(programModel, taintResult = null, startIndex = 1) {
   return buildFindings(programModel, collectCodeExecutionCandidates(programModel, taintResult), startIndex);
 }
 
-module.exports = { collectCodeExecutionCandidates, evaluateCodeExecution };
+module.exports = { codeExecutionRule, collectCodeExecutionCandidates, evaluateCodeExecution };

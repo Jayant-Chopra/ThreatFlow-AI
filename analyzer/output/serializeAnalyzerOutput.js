@@ -22,7 +22,7 @@ function serializeAnalyzerOutput(model, enabledRuleIds) {
     relationships,
     findings,
     diagnostics,
-    coverage: { status: filesAnalyzed === files.length ? 'COMPLETE' : 'PARTIAL', enabledRuleIds },
+    coverage: { status: diagnostics.length || filesAnalyzed !== files.length ? 'PARTIAL' : 'COMPLETE', enabledRuleIds },
     summary: {
       filesAnalyzed,
       routesFound: routes.length,

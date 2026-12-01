@@ -1,5 +1,5 @@
 const { buildFindings } = require('../output/findingBuilder');
-const { resolveRouteIdsForFlow } = require('../model/programModel');
+const { createAnalysisContext } = require('../model/analysisContext');
 const { analyzeTaint } = require('../taint/taintAnalyzer');
 const { RULE_IDS } = require('./ruleMetadata');
 
@@ -19,13 +19,7 @@ function describeUnsafeOperation(path) {
   return 'string concatenation';
 }
 
-function collectSqlInjectionCandidates(programModel, taintResult = null) {
-  if (!programModel) {
-    return [];
-  }
-
-  const taint = taintResult ?? analyzeTaint(programModel);
-  const taintBySinkId = new Map(taint.sinks.map((sinkTaint) => [sinkTaint.sinkId, sinkTaint]));
+function run({ programModel, getSinkTaint, getRouteIdsForFlow }) {
   const candidates = [];
   const findingKeys = new Set();
 
@@ -34,7 +28,7 @@ function collectSqlInjectionCandidates(programModel, taintResult = null) {
       continue;
     }
 
-    const sinkTaint = taintBySinkId.get(sink.id);
+    const sinkTaint = getSinkTaint(sink.id);
     if (!sinkTaint || sinkTaint.isParameterized) {
       continue;
     }
@@ -51,7 +45,7 @@ function collectSqlInjectionCandidates(programModel, taintResult = null) {
       }
       findingKeys.add(key);
 
-      const routeIds = resolveRouteIdsForFlow(programModel, path.sourceId, sink.id);
+      const routeIds = getRouteIdsForFlow(path.sourceId, sink.id);
       candidates.push({
         type: RULE_IDS.SQL_INJECTION,
         severity: 'high',
@@ -68,8 +62,22 @@ function collectSqlInjectionCandidates(programModel, taintResult = null) {
   return candidates;
 }
 
+const sqlInjectionRule = {
+  id: RULE_IDS.SQL_INJECTION,
+  detectionMethod: 'TAINT',
+  requires: ['taintResult'],
+  run
+};
+
+function collectSqlInjectionCandidates(programModel, taintResult = null) {
+  if (!programModel) {
+    return [];
+  }
+  return run(createAnalysisContext({ programModel, taintResult: taintResult ?? analyzeTaint(programModel) }));
+}
+
 function evaluateSqlInjection(programModel, taintResult = null, startIndex = 1) {
   return buildFindings(programModel, collectSqlInjectionCandidates(programModel, taintResult), startIndex);
 }
 
-module.exports = { collectSqlInjectionCandidates, evaluateSqlInjection };
+module.exports = { sqlInjectionRule, collectSqlInjectionCandidates, evaluateSqlInjection };

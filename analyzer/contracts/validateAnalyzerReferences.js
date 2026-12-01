@@ -158,8 +158,7 @@ function validateAnalyzerReferences(output) {
   if ([...failedFiles].some((file) => !diagnosedFiles.has(file))) {
     report('/diagnostics', 'scanCoverage', 'must explain every failed file');
   }
-  if ((failedFiles.size > 0 && output.coverage.status !== 'PARTIAL') ||
-      (output.coverage.status === 'PARTIAL' && output.diagnostics.length === 0)) {
+  if ((failedFiles.size > 0 || output.diagnostics.length > 0) !== (output.coverage.status === 'PARTIAL')) {
     report('/coverage/status', 'scanCoverage', 'must report partial analysis with diagnostics for known failures');
   }
   const expectedCounts = {
