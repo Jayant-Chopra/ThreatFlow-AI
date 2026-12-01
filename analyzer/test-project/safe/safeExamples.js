@@ -4,9 +4,9 @@ const db = {
   }
 };
 
-function exec(command) {
-  return command;
-}
+const { exec } = require('node:child_process');
+
+
 
 function formatValue(value) {
   return String(value).toUpperCase();

@@ -26,15 +26,14 @@ function run({ programModel, getSinkTaint, getSinkDetails, getRouteIdsForFlow })
       continue;
     }
     const signature = getSinkDetails(sink.id)?.signature;
-    const method = signature?.method ?? sink.name;
-    if (!COMMAND_SINK_NAMES.has(method)) {
+    if (signature?.api.kind !== 'builtin' || signature.api.module !== 'child_process' ||
+        !COMMAND_SINK_NAMES.has(signature.method)) {
       continue;
     }
     const taint = getSinkTaint(sink.id);
-    const commandArguments = taint?.roles
-      ? taint.roles.filter(({ role }) => role === 'shell-command' || role === 'executable' ||
-        (signature?.shellMode === 'shell' && role === 'executable-arguments'))
-      : (taint?.arguments ?? []).slice(0, 1);
+    const commandArguments = (taint?.roles ?? []).filter(({ role }) =>
+      role === 'shell-command' || role === 'executable' ||
+      (signature.shellMode === 'shell' && role === 'executable-arguments'));
 
     for (const commandArgument of commandArguments) {
       for (const sourceId of commandArgument.sourceIds) {

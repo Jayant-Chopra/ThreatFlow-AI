@@ -1,8 +1,10 @@
 const traverse = require('@babel/traverse').default;
 const { VISITOR_KEYS } = require('@babel/types');
-const { addSafety, commonSafety, getGuardFacts, getSafetyTransform } = require('./safetyFacts');
+const { addSafety, commonSafety, getGuardFacts, getHtmlTextTemplateFact, getSafetyTransform } = require('./safetyFacts');
 
 const UNKNOWN_KEY = Symbol('computed property');
+const QUERY_KEY_INPUT = Symbol('query key provenance');
+const INTERPRETED_QUERY_KEYS = new Set(['$where', '$regex', '$expr']);
 const EMPTY = { refs: new Map(), objects: [] };
 const STRING_OPERATIONS = new Set(['STRING_CONCATENATION', 'TEMPLATE_LITERAL']);
 
@@ -110,13 +112,34 @@ function analyzeLocalFlow(parsedFiles, {
     for (const object of value.objects) {
       if (!seen.has(object)) {
         seen.add(object);
-        for (const field of state.objects.get(object)?.values() ?? []) {
-          fields.push(flatten(field, state, seen));
+        for (const [key, field] of state.objects.get(object) ?? []) {
+          if (key !== QUERY_KEY_INPUT) {
+            fields.push(flatten(field, state, seen));
+          }
         }
       }
     }
     const flattened = merge(fields);
     return { ...flattened, ...(value.unknownReturn ? { unknownReturn: true } : {}) };
+  }
+
+  function queryRisk(value, state, interpreted = false, visited = new Map()) {
+    const scalar = value.safety?.some(({ kind, context, guarantee }) =>
+      context === 'nosql-scalar' && ['conversion', 'validation'].includes(kind) &&
+      ['string', 'number', 'boolean', 'integer'].includes(guarantee));
+    const inputs = [{ ...value, refs: scalar && !interpreted ? new Map() : value.refs, objects: [] }];
+    for (const object of value.objects) {
+      const previous = visited.get(object);
+      if (previous === true || previous === interpreted) {
+        continue;
+      }
+      visited.set(object, interpreted);
+      for (const [key, field] of state.objects.get(object) ?? []) {
+        inputs.push(queryRisk(field, state,
+          interpreted || key === QUERY_KEY_INPUT || key === UNKNOWN_KEY || INTERPRETED_QUERY_KEYS.has(key), visited));
+      }
+    }
+    return merge(inputs);
   }
 
   function describe(value, state, kind) {
@@ -147,7 +170,11 @@ function analyzeLocalFlow(parsedFiles, {
         continue;
       }
       if (key === UNKNOWN_KEY) {
-        choices.push(...fields.values());
+        for (const [fieldKey, field] of fields) {
+          if (fieldKey !== QUERY_KEY_INPUT) {
+            choices.push(field);
+          }
+        }
       } else {
         choices.push(fields.get(key) ?? EMPTY);
         if (fields.has(UNKNOWN_KEY)) {
@@ -202,6 +229,9 @@ function analyzeLocalFlow(parsedFiles, {
       const fields = new Map(state.objects.get(id));
       state.objects.set(id, fields);
       for (const [key, field] of fields) {
+        if (key === QUERY_KEY_INPUT) {
+          continue;
+        }
         const label = propertyLabel(name, key);
         const location = field.site ?? node;
         nameObjects(field, state, label, bindingId, location);
@@ -214,10 +244,8 @@ function analyzeLocalFlow(parsedFiles, {
 
   function memberTarget(target, state) {
     const receiver = visit(target.get('object'), state);
-    if (target.node.computed) {
-      visit(target.get('property'), state);
-    }
-    return { receiver, key: keyOf(target.node.property, target.node.computed) };
+    const keyValue = target.node.computed ? visit(target.get('property'), state) : EMPTY;
+    return { receiver, key: keyOf(target.node.property, target.node.computed), keyValue };
   }
 
   function assign(target, value, state, kind, operation, declarationSources, preparedMember) {
@@ -257,10 +285,13 @@ function analyzeLocalFlow(parsedFiles, {
       return;
     }
     if (target.isMemberExpression()) {
-      const { receiver, key } = preparedMember ?? memberTarget(target, state);
+      const { receiver, key, keyValue } = preparedMember ?? memberTarget(target, state);
       for (const id of receiver.objects) {
         const old = state.objects.get(id) ?? new Map();
         const fields = new Map(old);
+        if (key === UNKNOWN_KEY) {
+          fields.set(QUERY_KEY_INPUT, merge([old.get(QUERY_KEY_INPUT) ?? EMPTY, flatten(keyValue, state)]));
+        }
         const owner = labels.get(id);
         const label = owner ? propertyLabel(owner.name, key) : null;
         if (label) {
@@ -283,16 +314,21 @@ function analyzeLocalFlow(parsedFiles, {
         return;
       }
       if (element.isSpreadElement()) {
-        const spread = flatten(visit(element.get('argument'), state), state);
+        const input = visit(element.get('argument'), state);
+        const spread = flatten(input, state);
         fields.set(UNKNOWN_KEY, merge([fields.get(UNKNOWN_KEY) ?? EMPTY, spread]));
+        if (element.parentPath.isObjectExpression()) {
+          fields.set(QUERY_KEY_INPUT, merge([fields.get(QUERY_KEY_INPUT) ?? EMPTY, queryRisk(input, state)]));
+        }
       } else if (path.isArrayExpression()) {
         fields.set(String(index), { ...visit(element, state), site: element.node });
       } else if (element.isObjectProperty()) {
-        if (element.node.computed) {
-          visit(element.get('key'), state);
-        }
+        const keyValue = element.node.computed ? visit(element.get('key'), state) : EMPTY;
         const key = keyOf(element.node.key, element.node.computed);
         const value = visit(element.get('value'), state);
+        if (key === UNKNOWN_KEY) {
+          fields.set(QUERY_KEY_INPUT, merge([fields.get(QUERY_KEY_INPUT) ?? EMPTY, flatten(keyValue, state)]));
+        }
         fields.set(key, { ...(key === UNKNOWN_KEY ? merge([fields.get(key) ?? EMPTY, value]) : value), site: element.node });
       }
     });
@@ -471,12 +507,28 @@ function analyzeLocalFlow(parsedFiles, {
       const called = path.isOptionalCallExpression() ? fork(state) : state;
       const values = args.map((argument) => visit(argument, called));
       inspectSink(path, args, (input) =>
-        descriptors.get(input.node) ?? describe(EMPTY, called, expressionKind(input.node)));
+        descriptors.get(input.node) ?? describe(EMPTY, called, expressionKind(input.node)), {
+        isObject: (index) => Boolean(values[index]?.objects.length && !values[index].refs.size),
+        describeQueryRisk: (index) => describe(queryRisk(values[index], called), called, 'EXPRESSION'),
+        describeProperty(index, key) {
+          const value = values[index];
+          if (!value?.objects.some((id) => called.objects.get(id)?.has(key))) {
+            return null;
+          }
+          return describe(getProperty(value, key, called), called, 'EXPRESSION');
+        }
+      });
       const result = invoke(path, values, called);
       if (called !== state) {
         join(state, state, called);
       }
       return result;
+    }
+    if (path.isTemplateLiteral()) {
+      const parts = path.get('expressions').map((expression) => flatten(visit(expression, state), state));
+      const result = merge(parts, 'TEMPLATE_LITERAL');
+      const fact = getHtmlTextTemplateFact(path.node, parts[0]);
+      return fact ? addSafety(result, fact) : result;
     }
     const value = walkChildren(path, state);
     const kind = expressionKind(path.node);

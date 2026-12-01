@@ -75,7 +75,7 @@ test('keeps shadowed and same-named local APIs separate from imported ones', () 
   assert.deepEqual(calls(context, 'app.js', ['exec', 'local']).map(({ kind }) => kind),
     ['builtin', 'local-binding', 'local-binding', 'local-binding', 'unresolved']);
   assert.deepEqual(context.programModel.sinks.filter(({ name }) => name === 'exec')
-    .map(({ id }) => context.getSinkProvenance(id).kind), ['builtin', 'local-binding', 'local-binding', 'local-binding']);
+    .map(({ id }) => context.getSinkProvenance(id).kind), ['builtin']);
 });
 
 test('resolves scanned local CommonJS and ESM function exports and route handlers', () => {
@@ -171,12 +171,12 @@ test('does not claim a function target for ambiguous export writes or reassigned
   assert.ok(records.every(({ kind, functionId }) => kind === 'local-module' && functionId === null));
 });
 
-test('bundled local command and SQL stubs have local provenance', () => {
+test('bundled process calls have builtin provenance and SQL stubs retain local provenance', () => {
   const parsedFiles = parseDiscoveredFiles(scanProject(path.join(__dirname, '../test-project')));
   const context = createAnalysisContext({ programModel: buildProgramModel(parsedFiles), parsedFiles });
   const stubs = context.programModel.sinks.filter(({ file, name }) =>
     file === 'controllers/userController.js' && ['db.query', 'exec'].includes(name));
   assert.equal(stubs.length, 2);
-  assert.ok(stubs.every(({ id }) => context.getSinkProvenance(id)?.kind === 'local-binding'));
+  assert.deepEqual(stubs.map(({ id }) => context.getSinkProvenance(id)?.kind), ['local-binding', 'builtin']);
   assert.equal(context.getSinkProvenance('unknown'), null);
 });

@@ -178,22 +178,39 @@ function processSignature(api, method, args) {
 }
 
 function httpSignature(api, method, args) {
-  const object = args[0]?.isObjectExpression();
-  const keys = api.module === 'axios' ? ['url', 'baseURL'] : ['href', 'hostname', 'host', 'port', 'path', 'protocol'];
-  const supportsObjectDestination = ['axios', 'http', 'https'].includes(api.module);
-  const roles = object
-    ? (supportsObjectDestination ? keys.map((key) => role(0, 'destination-option', true, [key])) : [])
-    : [role(0, 'destination')];
-  if (!object && args[1]?.isObjectExpression() && ['http', 'https'].includes(api.module)) {
-    roles.push(...keys.map((key) => role(1, 'destination-option', true, [key])));
+  const nodeHttp = ['http', 'https'].includes(api.module);
+  const axios = api.module === 'axios';
+  const keys = axios ? ['url', 'baseURL', 'socketPath'] :
+    ['href', 'hostname', 'host', 'port', 'path', 'protocol', 'socketPath'];
+  const configAt = (index) => keys.map((key) => role(index, 'destination-option', true, [key]));
+  const objectOnly = axios && method === 'request';
+  const configRoles = (nodeHttp || (axios && ['axios', 'request'].includes(method))) ? configAt(0) : [];
+  const roles = args[0]?.isObjectExpression() || objectOnly ? [] : [role(0, 'destination')];
+  const configIndex = nodeHttp || (axios && ['axios', 'get'].includes(method)) ? 1 :
+    axios && method === 'post' ? 2 : null;
+  if (configIndex !== null && args[configIndex]) {
+    configRoles.push(...configAt(configIndex));
   }
-  return signature('HTTP_REQUEST', 'SSRF', api, method, roles);
+  roles.push(...configRoles.filter(({ index }) => args[index]?.isObjectExpression()));
+  return signature('HTTP_REQUEST', 'SSRF', api, method, roles, { configRoles });
 }
 
 function responseSignature(callee, method, args, requests, getOrigin) {
   const receiver = callee.get('object');
   const api = { kind: 'framework', module: 'express', memberPath: ['response', method] };
   if (isExpressResponse(receiver, requests, getOrigin)) {
+    if (method === 'sendFile' || method === 'download') {
+      if (args.length === 0 || args.length > (method === 'sendFile' ? 3 : 4) ||
+          args.some((arg) => arg.isSpreadElement())) {
+        return null;
+      }
+      const roles = [role(0, 'filesystem-path')];
+      const optionsIndex = method === 'download' && !args[1]?.isObjectExpression() ? 2 : 1;
+      if (propertyValue(args[optionsIndex], 'root')) {
+        roles.push(role(optionsIndex, 'filesystem-root', true, ['root']));
+      }
+      return signature('FILESYSTEM', 'PATH_TRAVERSAL', api, method, roles);
+    }
     if (method === 'redirect') {
       return signature('HTTP_REDIRECT', 'OPEN_REDIRECT', api, method,
         args.length === 1 ? [role(0, 'redirect-destination')] :
@@ -209,7 +226,7 @@ function responseSignature(callee, method, args, requests, getOrigin) {
     const type = receiver.get('callee');
     const [media] = receiver.node.arguments;
     if (type.isMemberExpression() && staticMember(type.node) === 'type' &&
-        media?.type === 'StringLiteral' && ['html', 'text/html'].includes(media.value.toLowerCase()) &&
+        media?.type === 'StringLiteral' && ['html', 'text/html'].includes(media.value.split(';', 1)[0].trim().toLowerCase()) &&
         isExpressResponse(type.get('object'), requests, getOrigin)) {
       return signature('HTML_RESPONSE', 'XSS', api, method, [role(0, 'html-body')], { htmlContext: 'explicit-html' });
     }
@@ -280,7 +297,7 @@ function identifySink(call, getOrigin, requests) {
     return null;
   }
   const name = staticMember(callee.node);
-  if (['redirect', 'render', 'send'].includes(name)) {
+  if (['redirect', 'render', 'send', 'sendFile', 'download'].includes(name)) {
     return responseSignature(callee, name, args, requests, getOrigin);
   }
   if (!['query', 'execute'].includes(name) && !DOCUMENT_METHODS.has(name)) {

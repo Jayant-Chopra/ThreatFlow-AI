@@ -284,7 +284,7 @@ function buildProgramModel(parsedFiles, project = { name: 'unknown', path: '' })
         });
       }
     },
-    inspectSink(nodePath, args, describeInput) {
+    inspectSink(nodePath, args, describeInput, { isObject, describeProperty, describeQueryRisk }) {
       const sink = sinkByNode.get(nodePath.node);
       if (!sink) {
         return;
@@ -294,17 +294,35 @@ function buildProgramModel(parsedFiles, project = { name: 'unknown', path: '' })
       const argumentsDetails = incoming.map((expression, index) =>
         mergeDescriptors(previous?.arguments[index], expression));
       const signature = getSinkContext(sink).signature;
-      const roleInputs = signature?.roles.filter(({ relevant }) => relevant).flatMap((role) => {
+      const declaredRoles = signature?.type === 'HTTP_REQUEST'
+        ? [...signature.roles.filter(({ role, index }) => role !== 'destination' || !isObject(index)),
+          ...signature.configRoles.filter(({ index }) => !args[index]?.isObjectExpression() && isObject(index))]
+        : signature?.roles;
+      const roleInputs = declaredRoles?.filter(({ relevant }) => relevant).flatMap((role) => {
         const input = getRoleExpression(args, role);
-        if (!input) {
+        const projected = !input && signature.type === 'HTTP_REQUEST' && role.propertyPath.length === 1
+          ? describeProperty(role.index, role.propertyPath[0]) : null;
+        if (!input && !projected) {
           return [];
         }
         const earlier = previous?.roleInputs?.find((entry) => entry.index === role.index &&
           entry.role === role.role && JSON.stringify(entry.propertyPath) === JSON.stringify(role.propertyPath));
-        const expression = role.propertyPath.length === 0 ? argumentsDetails[role.index] :
-          mergeDescriptors(earlier?.expression, describeInput(input));
-        return [{ ...role, expression }];
+        const expression = role.propertyPath.length === 0
+          ? (signature.type === 'HTTP_REQUEST'
+            ? mergeDescriptors(earlier?.expression, incoming[role.index]) : argumentsDetails[role.index])
+          : mergeDescriptors(earlier?.expression, projected ?? describeInput(input));
+        const queryRisk = role.role === 'query-filter'
+          ? mergeDescriptors(earlier?.queryRisk, describeQueryRisk(role.index)) : null;
+        return [{ ...role, expression, ...(queryRisk ? { queryRisk } : {}) }];
       });
+      if (signature?.type === 'HTTP_REQUEST') {
+        for (const role of previous?.roleInputs ?? []) {
+          if (!roleInputs.some((entry) => entry.index === role.index && entry.role === role.role &&
+              JSON.stringify(entry.propertyPath) === JSON.stringify(role.propertyPath))) {
+            roleInputs.push(role);
+          }
+        }
+      }
       const isParameterized = sink.type === 'DATABASE' && hasSqlParameterBinding(args, signature?.api.module);
       const safety = [];
       if (signature && isParameterized) {
@@ -319,7 +337,9 @@ function buildProgramModel(parsedFiles, project = { name: 'unknown', path: '' })
         ...(safety.length ? { safety } : {}),
         ...(signature ? { signature, roleInputs } : {})
       });
-      for (const argument of roleInputs ? roleInputs.map(({ expression }) => expression) : argumentsDetails) {
+      for (const argument of roleInputs
+        ? roleInputs.flatMap(({ expression, queryRisk }) => queryRisk ? [expression, queryRisk] : [expression])
+        : argumentsDetails) {
         connectExpressionToSink(argument, sink.id);
       }
     }

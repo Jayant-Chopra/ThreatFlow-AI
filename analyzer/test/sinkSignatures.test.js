@@ -26,6 +26,33 @@ function analyze(source) {
   return { context, output, model, sinks };
 }
 
+test('requires process provenance for local lookalikes and reports aliased builtin calls', () => {
+  const { output, sinks } = analyze(`
+    import { exec as launch } from 'node:child_process';
+    launch(req.query.real);
+    function unrelated(launch) { launch(req.query.shadowed); }
+    function exec(value) { return value; }
+    exec(req.query.local);
+    spawn(req.query.unknown);
+  `);
+  assert.equal(sinks.length, 1);
+  assert.equal(sinks[0].signature.api.module, 'child_process');
+  assert.deepEqual(output.findings.map(({ type, source }) => [type, source]),
+    [['COMMAND_INJECTION', 'req.query.real']]);
+});
+
+test('reports the verified statement role in PostgreSQL options without tainting bound values', () => {
+  const { output } = analyze(`
+    import { Client } from 'pg';
+    const client = new Client();
+    client.query({ text: req.query.statement, values: [req.query.bound] });
+    client.query({ text: 'SELECT $1', values: [req.query.bound] });
+  `);
+  assert.deepEqual(output.findings.map(({ type, source }) => [type, source]),
+    [['SQL_INJECTION', 'req.query.statement']]);
+  assert.match(output.findings[0].evidence, /untrusted statement text/);
+});
+
 test('resolves SQL instance methods and separates query text from bound values', () => {
   const { output, sinks } = analyze(`
     const { createPool } = require('mysql2');
@@ -99,7 +126,11 @@ test('extracts filesystem and outbound HTTP destinations with per-property taint
     [['destination-option', ['hostname']]]);
   assert.deepEqual(sinks[2].taint.sourceIds, [output.sources.find(({ expression }) => expression === 'req.query.host').id]);
   assert.deepEqual(sinks[4].taint.roles.map(({ propertyPath }) => propertyPath), [['url']]);
-  assert.deepEqual(output.findings, []);
+  assert.deepEqual(output.findings.map(({ type, source }) => [type, source]), [
+    ['PATH_TRAVERSAL', 'req.query.from'], ['PATH_TRAVERSAL', 'req.query.to'],
+    ['SSRF', 'req.query.host'], ['SSRF', 'req.query.url'], ['SSRF', 'req.query.configured'],
+    ['SSRF', 'req.query.remote'], ['SSRF', 'req.query.global']
+  ]);
 });
 
 test('recognizes a proven Express response and requires explicit or template-dependent HTML context', () => {
@@ -121,7 +152,8 @@ test('recognizes a proven Express response and requires explicit or template-dep
   assert.equal(context.getSinkProvenance(sinks[0].id).module, 'express');
   assert.deepEqual(sinks[0].signature.roles.map(({ role, index }) => [role, index]),
     [['status', 0], ['redirect-destination', 1]]);
-  assert.deepEqual(output.findings, []);
+  assert.deepEqual(output.findings.map(({ type, source }) => [type, source]),
+    [['OPEN_REDIRECT', 'request.query.destination'], ['XSS', 'request.query.html']]);
 
   const registry = createRuleRegistry([{
     id: 'OPEN_REDIRECT', detectionMethod: 'TAINT', requires: ['taintResult'],
@@ -144,7 +176,7 @@ test('recognizes a proven Express response and requires explicit or template-dep
   assert.deepEqual(synthetic.findings[0].routeIds, [output.routes[0].id]);
 });
 
-test('resolves bounded MongoDB and Mongoose receivers without enabling NoSQL detection', () => {
+test('resolves MongoDB and Mongoose receivers and restricts NoSQL detection to the filter', () => {
   const { output, sinks } = analyze(`
     const { MongoClient } = require('mongodb');
     const client = new MongoClient('fixture');
@@ -160,7 +192,8 @@ test('resolves bounded MongoDB and Mongoose receivers without enabling NoSQL det
     [['query-filter', 0], ['update-document', 1]]);
   assert.equal(sinks[0].taint.isTainted, true);
   assert.equal(sinks[1].taint.isTainted, false);
-  assert.deepEqual(output.findings, []);
+  assert.deepEqual(output.findings.map(({ type, source }) => [type, source]),
+    [['NOSQL_INJECTION', 'req.body.filter']]);
 });
 
 test('does not give unrelated, shadowed, reassigned or unknown calls API signatures', () => {

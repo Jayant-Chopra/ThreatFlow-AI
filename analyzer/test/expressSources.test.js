@@ -55,7 +55,7 @@ test('recognizes linked named and anonymous handlers, renamed requests and suppo
 
 test('resolves request and container aliases and propagates distinct destructured leaves', () => {
   const { output } = analyze({ 'app.js': `
-    const express = require('express');
+    import { exec } from 'node:child_process'; const express = require('express');
     const router = express.Router();
     router.get('/fixture', (request, response) => {
       const alias = request;
@@ -115,6 +115,7 @@ test('recognizes whole body reads without treating an alias initializer as a sec
 test('retains middleware ownership and only reports public route associations supported by the graph', () => {
   const { output, context } = analyze({ 'app.js': `
     import * as framework from 'express';
+    import { exec } from 'node:child_process';
     const server = framework.Router();
     function middleware(input, response, next) { exec(input.query.id); }
     server.use((problem, incoming, response, next) => { void incoming.body.field; });
@@ -167,6 +168,7 @@ test('preserves distinct occurrences and labels the legacy req heuristic as unve
 
 test('records one source when the same handler is registered on multiple routes', () => {
   const { output, context } = analyze({ 'app.js': `
+    import { exec } from 'node:child_process';
     const server = require('express')();
     function handler(incoming, response) { exec(incoming.query.id); }
     server.get('/first', handler);

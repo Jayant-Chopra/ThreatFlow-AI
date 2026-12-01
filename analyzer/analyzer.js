@@ -8,9 +8,17 @@ const { buildInternalFindings } = require('./output/findingBuilder');
 const { sqlInjectionRule } = require('./rules/sqlInjection');
 const { commandInjectionRule } = require('./rules/commandInjection');
 const { codeExecutionRule } = require('./rules/codeExecution');
+const { openRedirectRule } = require('./rules/openRedirect');
+const { pathTraversalRule } = require('./rules/pathTraversal');
+const { ssrfRule } = require('./rules/ssrf');
+const { xssRule } = require('./rules/xss');
+const { nosqlInjectionRule } = require('./rules/nosqlInjection');
 const { createRuleRegistry } = require('./rules/ruleRegistry');
 
-const ruleRegistry = createRuleRegistry([sqlInjectionRule, commandInjectionRule, codeExecutionRule]);
+const ruleRegistry = createRuleRegistry([
+  sqlInjectionRule, commandInjectionRule, codeExecutionRule, openRedirectRule, pathTraversalRule, ssrfRule, xssRule,
+  nosqlInjectionRule
+]);
 
 function buildProjectIdentity(scanResult) {
   return {

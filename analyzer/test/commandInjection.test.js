@@ -7,7 +7,7 @@ const { analyzeTaint } = require('../taint/taintAnalyzer');
 const { evaluateCommandInjection } = require('../rules/commandInjection');
 
 function evaluate(source) {
-  const model = buildProgramModel([parseSource('controllers/commands.js', source)]);
+  const model = buildProgramModel([parseSource('controllers/commands.js', "const { exec, execSync, spawn } = require('node:child_process'); " + source)]);
   return { findings: evaluateCommandInjection(model, analyzeTaint(model)), model };
 }
 

@@ -1,10 +1,9 @@
 const traverse = require('@babel/traverse').default;
 const { identifySink } = require('./sinkSignatures');
+const { buildModuleProvenance } = require('../model/moduleProvenance');
 
 const DATABASE_RECEIVERS = new Set(['db', 'connection', 'pool', 'client']);
 const DATABASE_METHODS = new Set(['query', 'execute']);
-const COMMAND_FUNCTIONS = new Set(['exec', 'execSync', 'spawn', 'spawnSync']);
-const CHILD_PROCESS_RECEIVERS = new Set(['child_process', 'childProcess']);
 const sinkContexts = new WeakMap();
 
 function formatSinkId(index) {
@@ -46,10 +45,6 @@ function getMemberSinkMetadata(callee) {
     return { type: 'DATABASE', name };
   }
 
-  if (CHILD_PROCESS_RECEIVERS.has(receiver) && COMMAND_FUNCTIONS.has(method)) {
-    return { type: 'COMMAND_EXECUTION', name };
-  }
-
   return null;
 }
 
@@ -63,10 +58,6 @@ function getSinkMetadata(node) {
   }
 
   if (node.callee.type === 'Identifier') {
-    if (COMMAND_FUNCTIONS.has(node.callee.name)) {
-      return { type: 'COMMAND_EXECUTION', name: node.callee.name };
-    }
-
     if (node.callee.name === 'eval' || node.callee.name === 'Function') {
       return { type: 'DANGEROUS_CODE_EXECUTION', name: node.callee.name };
     }
@@ -83,12 +74,16 @@ function getSinkContext(sink) {
   return sinkContexts.get(sink) ?? null;
 }
 
-function extractSinks(parsedFile, startIndex = 1, { getOrigin = () => null, requests = new Map() } = {}) {
+function extractSinks(parsedFile, startIndex = 1, { getOrigin, requests = new Map() } = {}) {
   if (!parsedFile?.ast) {
     return [];
   }
 
   const sinks = [];
+  if (!getOrigin) {
+    const resolve = buildModuleProvenance([parsedFile], new Map(), new Map());
+    getOrigin = (node) => resolve(parsedFile.file, node);
+  }
 
   traverse(parsedFile.ast, {
     'CallExpression|OptionalCallExpression|NewExpression'(nodePath) {

@@ -5,18 +5,12 @@ const { RULE_IDS } = require('./ruleMetadata');
 
 const UNSAFE_SQL_OPERATIONS = new Set(['STRING_CONCATENATION', 'TEMPLATE_LITERAL']);
 
-function getUnsafePaths(argumentTaint) {
-  return argumentTaint.paths.filter((path) => (
-    path.operations.some((operation) => UNSAFE_SQL_OPERATIONS.has(operation))
-  ));
-}
-
 function describeUnsafeOperation(path) {
   if (path.operations.includes('TEMPLATE_LITERAL')) {
     return 'a template literal';
   }
 
-  return 'string concatenation';
+  return path.operations.includes('STRING_CONCATENATION') ? 'string concatenation' : 'untrusted statement text';
 }
 
 function run({ programModel, getSinkTaint, getRouteIdsForFlow }) {
@@ -33,14 +27,16 @@ function run({ programModel, getSinkTaint, getRouteIdsForFlow }) {
       continue;
     }
 
-    const queryArgument = sinkTaint.roles
-      ? sinkTaint.roles.find(({ role }) => role === 'query-text')
-      : sinkTaint.arguments[0];
+    const statementRole = sinkTaint.roles?.find(({ role }) => role === 'query-text');
+    const queryArgument = sinkTaint.roles ? statementRole : sinkTaint.arguments[0];
     if (!queryArgument?.isTainted) {
       continue;
     }
 
-    for (const path of getUnsafePaths(queryArgument)) {
+    for (const path of queryArgument.paths) {
+      if (!statementRole && !path.operations.some((operation) => UNSAFE_SQL_OPERATIONS.has(operation))) {
+        continue;
+      }
       const key = `${path.sourceId}\u0000${sink.id}`;
       if (findingKeys.has(key)) {
         continue;

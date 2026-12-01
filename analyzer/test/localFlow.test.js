@@ -9,7 +9,7 @@ const { IMPLEMENTED_RULE_IDS } = require('../rules/ruleMetadata');
 const { analyzeTaint } = require('../taint/taintAnalyzer');
 
 function analyze(lines) {
-  const parsedFiles = [parseSource('local.js', lines.join('\n'))];
+  const parsedFiles = [parseSource('local.js', "import { exec } from 'node:child_process'; " + lines.join('\n'))];
   const model = buildProgramModel(parsedFiles);
   const taintResult = analyzeTaint(model);
   const context = createAnalysisContext({ programModel: model, parsedFiles, taintResult });
@@ -154,7 +154,7 @@ test('exposes deterministic binding and expression facts and preserves valid rel
   ];
   const { output, context } = analyze(source);
   assert.deepEqual(output, analyze(source).output);
-  const call = context.getParsedFile('local.js').ast.program.body[1].expression;
+  const call = context.getParsedFile('local.js').ast.program.body[2].expression;
   const info = context.getExpressionDetails('local.js', call.arguments[0]);
   assert.deepEqual([info.file, info.line, info.column], ['local.js', 4, 6]);
   const [id] = info.variableIds;

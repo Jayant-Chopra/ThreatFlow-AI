@@ -26,9 +26,9 @@ const cases = [
   ['code-opaque-return', 2, 'UNSUPPORTED', '', 'eval(opaque(request.query.value));']
 ];
 
-// Labels describe these static snippets under their named API semantics.
-// Unsupported cases lack enough modeled behavior to assign a binary label.
-test('Phase 3 labeled static scans match the recorded confusion matrix', (t) => {
+// Keep the Phase 3 case definitions and baseline outcomes. TP/FN are positive
+// ground truth; TN/FP are negative. Unsupported cases stay outside the matrix.
+test('Phase 4.0 corrects the labeled Phase 3 misses without changing the case labels', (t) => {
   const root = fs.mkdtempSync(path.join(__dirname, '.phase3-verification-'));
   const file = path.join(root, 'fixture.js');
   t.after(() => {
@@ -44,14 +44,18 @@ test('Phase 3 labeled static scans match the recorded confusion matrix', (t) => 
     ].join('\n'));
     const output = analyzeProject(root);
     assert.deepEqual(validateAnalyzerOutput(output), { valid: true, errors: [] }, name);
-    assert.deepEqual(output.coverage.enabledRuleIds, productionIds, name);
-    const expectedFindings = label === 'TP' || label === 'FP' ? [productionIds[ruleIndex]] : [];
-    assert.deepEqual(output.findings.map(({ type }) => type), expectedFindings, name);
+    assert.deepEqual(output.coverage.enabledRuleIds,
+      [...productionIds, 'OPEN_REDIRECT', 'PATH_TRAVERSAL', 'SSRF', 'XSS', 'NOSQL_INJECTION'], name);
+    const vulnerable = label === 'TP' || label === 'FN';
+    const observed = output.findings.map(({ type }) => type);
+    assert.deepEqual(observed, vulnerable ? [productionIds[ruleIndex]] : [], name);
     if (label === 'UNSUPPORTED') {
       assert.equal(output.coverage.status, 'PARTIAL', name);
       assert.deepEqual(output.diagnostics.map(({ file, code }) => [file, code]), [['fixture.js', 'RULE_INCOMPLETE']]);
+      totals.UNSUPPORTED++;
+    } else {
+      totals[vulnerable ? (observed.length ? 'TP' : 'FN') : (observed.length ? 'FP' : 'TN')]++;
     }
-    totals[label]++;
   }
-  assert.deepEqual(totals, { TP: 6, TN: 5, FP: 1, FN: 1, UNSUPPORTED: 2 });
+  assert.deepEqual(totals, { TP: 7, TN: 6, FP: 0, FN: 0, UNSUPPORTED: 2 });
 });

@@ -9,7 +9,8 @@ const { IMPLEMENTED_RULE_IDS } = require('../rules/ruleMetadata');
 const { analyzeTaint } = require('../taint/taintAnalyzer');
 
 function analyze(files) {
-  const parsedFiles = Object.entries(files).map(([file, source]) => parseSource(file, source));
+  const parsedFiles = Object.entries(files).map(([file, source]) =>
+    parseSource(file, source.includes('exec(') ? "import { exec } from 'node:child_process'; " + source : source));
   assert.ok(parsedFiles.every(({ ast }) => ast));
   const model = buildProgramModel(parsedFiles);
   const taint = analyzeTaint(model);
@@ -34,7 +35,7 @@ test('maps positional parameters without mixing a safe and a tainted call to the
     assert.equal(parameter.kind, 'PARAMETER');
     assert.equal(parameter.callSite.line, finding.source.endsWith('left') ? 3 : 2);
   }
-  const body = context.getParsedFile('app.js').ast.program.body;
+  const body = context.getParsedFile('app.js').ast.program.body.slice(1);
   const safe = context.getCallDetails('app.js', body[3].expression)[0];
   assert.equal(safe.status, 'resolved');
   assert.ok(safe.parameterIds.every((id) => output.findings.every(({ flow }) => !flow.nodeIds.includes(id))));
@@ -54,7 +55,7 @@ test('tracks nested calls, scalar returns, simple aliases, and known constant-re
   assert.deepEqual(output.findings.map(({ type, line, source }) => [type, line, source]),
     [['SQL_INJECTION', 4, 'req.query.value']]);
   assert.match(output.findings[0].evidence, /template literal/);
-  const body = context.getParsedFile('app.js').ast.program.body;
+  const body = context.getParsedFile('app.js').ast.program.body.slice(1);
   assert.equal(context.getCallDetails('app.js', body[6].expression.arguments[0])[0].status, 'constant-summary');
   assert.equal(context.getCallDetails('app.js', body[7].expression.arguments[0])[0].status, 'constant-summary');
 });
@@ -69,7 +70,7 @@ test('tracks an identifiable object method and leaves mutated or escaped receive
     'exec(unknown(req.query.unresolved));'
   ].join('\n') });
   assert.deepEqual(output.findings.map(({ line, source }) => [line, source]), [[2, 'req.query.one']]);
-  const body = context.getParsedFile('app.js').ast.program.body;
+  const body = context.getParsedFile('app.js').ast.program.body.slice(1);
   for (const index of [5, 6]) {
     assert.equal(context.getCallDetails('app.js', body[index].expression.arguments[0])[0].status, 'unresolved');
   }
@@ -128,7 +129,7 @@ test('returns verified values through cross-file aliases and leaves unsupported 
     [['app.js', 2, 'req.query.value']]);
   const [, parameterId] = output.findings[0].flow.nodeIds;
   assert.equal(context.getEntity(parameterId).file, 'helper.js');
-  const unsupported = context.getParsedFile('app.js').ast.program.body[3].expression.arguments[0];
+  const unsupported = context.getParsedFile('app.js').ast.program.body.slice(1)[3].expression.arguments[0];
   assert.equal(context.getCallDetails('app.js', unsupported)[0].status, 'unsupported');
 });
 
@@ -146,7 +147,7 @@ test('returns partial coverage on recursion, mutual recursion and bounded depth 
   assert.equal(output.coverage.status, 'PARTIAL');
   assert.deepEqual(output.diagnostics.map(({ file, code }) => [file, code]), [['app.js', 'CALL_ANALYSIS_LIMIT']]);
   assert.deepEqual(output.findings, []);
-  const statements = context.getParsedFile('app.js').ast.program.body;
+  const statements = context.getParsedFile('app.js').ast.program.body.slice(1);
   const recorded = statements.filter((node) => node.type === 'FunctionDeclaration' && node.id.name !== 'f11')
     .flatMap((node) => context.getCallDetails('app.js', node.body.body[0].argument) ?? []);
   assert.ok(recorded.some(({ reason }) => reason === 'recursion'));

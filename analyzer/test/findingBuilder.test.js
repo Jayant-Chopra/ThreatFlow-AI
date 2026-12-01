@@ -12,7 +12,7 @@ const { collectCodeExecutionCandidates } = require('../rules/codeExecution');
 function buildRuleModel() {
   return buildProgramModel([parseSource(
     'controllers/handler.js',
-    "function handler(req) { const id = req.query.id; db.query('SELECT ' + id); exec(id); eval(id); } app.get('/users', handler);"
+    "const { exec } = require('node:child_process'); function handler(req) { const id = req.query.id; db.query('SELECT ' + id); exec(id); eval(id); } app.get('/users', handler);"
   )]);
 }
 

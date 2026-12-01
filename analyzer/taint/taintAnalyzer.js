@@ -147,21 +147,25 @@ function analyzeTaint(programModel) {
     const sinkDetails = modelContext?.sinkDetails.get(sink.id) ?? { arguments: [], isParameterized: false };
     const trace = (expression, index) =>
       createArgumentTaint(expression, index, sinkEdges, sourceIds, incomingRelationships, modelContext, budget);
-    const roles = sinkDetails.roleInputs?.map(({ expression, ...role }) => ({
-      ...role, ...trace(expression, role.index)
+    const roles = sinkDetails.roleInputs?.map(({ expression, queryRisk, ...role }) => ({
+      ...role, ...trace(expression, role.index),
+      ...(queryRisk ? { queryRisk: trace(queryRisk, role.index) } : {})
     }));
     const directRoles = new Map(roles?.filter(({ propertyPath }) => propertyPath.length === 0)
       .map((role) => [role.index, role]));
     const argumentsTaint = sinkDetails.arguments.map((argument, index) => roles
       ? (directRoles.get(index) ?? trace({ kind: argument.kind, sourceIds: [], variableIds: [] }, index))
       : trace(argument, index));
-    const sourceIdsForSink = [...new Set((roles ?? argumentsTaint).flatMap((input) => input.sourceIds))].sort();
+    const sourceIdsForSink = [...new Set((roles ?? argumentsTaint).flatMap(({ sourceIds, queryRisk }) =>
+      [...sourceIds, ...(queryRisk?.sourceIds ?? [])]))].sort();
     const signature = sinkDetails.signature;
     const unresolvedShell = signature?.shellMode === 'unknown' &&
       ['spawn', 'spawnSync'].includes(signature.method) &&
       signature.roles.some(({ role }) => role === 'executable-arguments');
-    if (unresolvedShell || (['DATABASE', 'COMMAND_EXECUTION', 'DANGEROUS_CODE_EXECUTION'].includes(sink.type) &&
-        (roles ?? argumentsTaint).some(({ unknownReturn }) => unknownReturn))) {
+    const verifiesDestination = signature?.htmlContext === 'explicit-html' ||
+      ['DATABASE', 'COMMAND_EXECUTION', 'DANGEROUS_CODE_EXECUTION', 'HTTP_REQUEST', 'DOCUMENT_DATABASE'].includes(sink.type);
+    if (unresolvedShell || (verifiesDestination &&
+        (roles ?? argumentsTaint).some(({ unknownReturn, queryRisk }) => unknownReturn || queryRisk?.unknownReturn))) {
       unresolvedFiles.add(sink.file);
     }
     if (budget.limited) {

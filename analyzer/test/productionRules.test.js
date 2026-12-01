@@ -30,7 +30,7 @@ test('production scan uses one registry execution and one shared taint analysis'
   });
   const taint = t.mock.method(taintModule, 'analyzeTaint');
   const { analyzeProject } = require('../analyzer');
-  const output = analyzeProject(path.join(__dirname, 'fixtures', 'pipeline-vulnerable'));
+  const output = analyzeProject(path.join(__dirname, 'fixtures', 'phase4-mixed-vulnerable'));
 
   assert.equal(factory.mock.callCount(), 1);
   assert.equal(registryRuns, 1);

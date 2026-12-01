@@ -115,8 +115,8 @@ using project-relative names and bounded `.js` or `index.js` candidates.
 It reads no additional files and loads no scanned modules. Supported local
 function targets can link routes to handlers and carry bounded call flow.
 The
-baseline detector heuristics still recognize synthetic local SQL and command
-stubs. Their provenance is local, without verified external API identity.
+baseline SQL detector still recognizes some synthetic local database stubs.
+Their provenance is local, without verified external API identity.
 
 ### HTTP source trust
 
@@ -176,11 +176,13 @@ without treating sibling properties as the same input.
 | Outbound HTTP | Global `fetch`, builtin `http/https` `get/request`, Undici `fetch/request`, and Axios direct, `get/post/request` calls. Inline destination fields are separated from headers and bodies. Future rules must establish the destination policy. |
 | MongoDB and Mongoose | `new MongoClient().db().collection()` and `mongoose.model()` receivers, including stable aliases. Supports `find`, `findOne`, `findOneAndUpdate`, `updateOne`, and `deleteOne`. The filter is separate from update data. Filter taint alone does not establish injection. |
 
-The analyzer retains legacy name-only sink records for baseline compatibility.
-Those records lack a verified signature. Known unrelated imports do not fall
+The analyzer retains some legacy name-only sink records for baseline compatibility.
+Process sinks require verified `child_process` provenance. Remaining legacy records
+lack a verified signature. Known unrelated imports do not fall
 back to that heuristic. The new sink kinds fit schema 2.0's string-valued
-type field. Signature metadata stays internal, and the five future finding
-categories remain disabled. Dynamic callees, spread arguments, indirect
+type field. Signature metadata stays internal. Open Redirect, Path
+Traversal, SSRF, reflected XSS, and NoSQL Injection are enabled.
+Dynamic callees, spread arguments, indirect
 factory calls, and option objects with unknown writes or keys are outside the
 supported signature variants. Sink extraction establishes a role and origin
 within the supported static model. It does not establish exploitability.
@@ -250,7 +252,9 @@ records a supported call from that handler and into the sink owner. Schema
 2.0 has no dedicated call or return edges. A missing route stays unassigned.
 
 The selection is internal. `analyzer.js` explicitly registers and runs the
-three baseline definitions in order. It supplies one shared analysis
+three baseline definitions followed by Open Redirect, Path Traversal, SSRF,
+XSS, and NoSQL Injection.
+It supplies one shared analysis
 context, builds findings from the returned candidates, and reports the
 executed registry IDs in public 2.0 coverage. Legacy per-rule helpers delegate
 to the same detectors for internal callers.
@@ -421,13 +425,28 @@ imports without installing or loading them.
 | Command injection | 2 | 1 | 1 | 0 | 1 |
 | Dangerous code execution | 2 | 0 | 2 | 0 | 1 |
 
-These fixtures give pooled precision and recall of 6/7 each. The legacy
+The Phase 3 baseline gave pooled precision and recall of 6/7 each. The legacy
 `exec` lookalike is the false positive. A whole untrusted SQL query lacks the
 string-construction operations required by the current SQL rule, which makes
 it the false negative. Dynamic shell options and opaque evaluation inputs
 are labeled unsupported and remain visible separately from the binary totals.
 Both report partial coverage. A locally shadowed `Function` is excluded
 from the dynamic-code fallback.
+
+### Phase 4.0 baseline corrections
+
+The same labeled snippets now give 7 true positives, 6 true negatives,
+zero false positives or false negatives, and 2 unsupported cases. Command
+findings require verified Node process API provenance. A supported
+database statement role can produce a finding from a verified taint
+path without a concatenation or template operation. Bound values are
+still separate. Legacy database records retain the construction check.
+
+The bundled controller, safe, and sink fixtures use static Node process
+imports in place of local stubs or unbound names. Their command detection,
+argument flow, and safe-case assertions remain covered. The committed
+Phase 1 examples are historical snapshots. Adding verified imports to
+the current fixtures can change the serialized entity inventory.
 
 The controlled timing run used Node 24.13.0 on Windows. Each measurement
 included parsing, model building, and taint tracing, with three warmups and
@@ -464,6 +483,278 @@ object, and local-call flow described above apply to each rule. Consult
 | XSS | Express `type('html').send` body at argument 0, and template-dependent `render` locals at argument 1 | Proven HTML text encoding can protect a supported text context. Ordinary `send`, template escaping policy, attributes, scripts, and URLs need their own context analysis. | Tainted explicit HTML versus matching HTML text encoding, unrelated `send`, and encoding for a different context. |
 | NoSQL Injection | MongoDB and Mongoose filter at argument 0 on supported instance methods | Separate filter structure from a value in a known field. Scalar conversion and branch-local type checks describe the value; operator structure and API-specific casting need policy. Dynamic filters and indirect receivers remain limited. | Request-controlled filter structure versus a fixed filter containing a validated scalar and taint confined to a separate update document. |
 
+### Open Redirect production rule
+
+The shared `OPEN_REDIRECT` entry specifies `CWE-601`, strategy `TAINT`,
+and target `MANDATORY`. Its status remains `PLANNED` and it supplies no
+severity. Schema 2.0 requires a severity on each finding. The approved
+analyzer-local `MEDIUM` override lives in `ruleMetadata.js` and applies
+only when the shared entry omits severity. A valid shared severity takes
+precedence. An invalid shared severity fails metadata validation. The
+team still needs to publish the authoritative severity and reconcile the
+registry status with runtime enablement.
+
+The static fixtures `test/fixtures/open-redirect-vulnerable` and
+`test/fixtures/open-redirect-safe` exercise the underlying evidence.
+The redirect role identifies argument 0 in the single-argument form
+and argument 1 after a numeric literal status. Directly registered
+Express handlers and stable response aliases provide ownership.
+The rule suppresses tainted destinations only when the existing flow facts
+verify an exact root-relative literal on every modeled path reaching the
+sink. Prefix checks, URL-component encoding, and validation in a separate
+branch do not qualify. Dynamic overloads, indirect response wrappers, and
+general URL allowlist expressions remain outside the supported scope.
+
+### Path Traversal production rule
+
+The shared `PATH_TRAVERSAL` entry specifies `CWE-22`, strategy `TAINT`,
+and target `MANDATORY`. It still says `PLANNED` and omits severity.
+The approved analyzer-local `HIGH` fallback lives in `ruleMetadata.js`.
+A valid shared severity takes precedence. An invalid explicit severity
+fails validation. Publishing the authoritative severity and updating
+registry status remain team coordination items.
+
+The rule consumes argument 0 of verified Node filesystem calls listed
+above and adds argument 1 for `rename`. It also checks argument 0 of
+proven Express `sendFile` and `download` calls and the `root` property
+in supported inline options objects. File content, download labels,
+callbacks, and other options are outside the path roles. See the
+[Express response API](https://expressjs.com/en/4x/api/response/) for
+the file-response signatures.
+
+Fixed paths and selections among fixed paths have no modeled path taint.
+For Node filesystem calls, the rule accepts a narrow guard on the same
+resolved path. The guard checks a POSIX relative path against a fixed
+root, rejects parent prefixes and absolute relative results, and requires
+the supported `process.platform === 'linux'` condition. The fact must
+hold at the sink. A prefix test, normalization, or a fixed Express root
+by itself supplies no exemption. This bounds lexical traversal only.
+Symlinks, mounts, authorization within a root, runtime filesystem state,
+unresolved wrappers, Windows path interpretation, and computed or
+non-inline Express root options remain outside the verified scope.
+
+### SSRF production rule
+
+The shared `SSRF` entry specifies `CWE-918`, strategy `TAINT`, and
+target `MANDATORY`. Its status is `PLANNED` and it omits severity.
+The approved analyzer-local `HIGH` fallback applies only when the entry
+omits severity. Valid registry values take precedence. The team still
+needs to publish the authoritative severity and update registry status.
+
+- Unshadowed global `fetch` and supported Undici `fetch` or `request`
+  trace argument 0. A supported `URL` constructor preserves provenance
+  from its URL and base inputs. Parsing supplies no destination guarantee.
+- Node `http` and `https` `get` or `request` trace a URL argument and
+  the modeled `href`, `hostname`, `host`, `port`, `path`, `protocol`,
+  and `socketPath` options.
+- Axios direct calls, `request`, `get`, and `post` track their supported
+  URL slots and the `url`, `baseURL`, and `socketPath` properties in
+  supported configuration positions. Aliases of modeled objects preserve
+  separate destination properties. Body, header, and query-parameter
+  fields are outside the destination roles.
+
+Fixed URLs and choices among fixed URLs carry no destination taint.
+Prefix checks, parsing, and HTTPS equality evidence do not establish
+network safety. The rule conservatively reports tainted destination
+options when option precedence or request-target semantics remain
+uncertain. Dynamic clients, complex option spreads and mutations,
+redirect chains, DNS, proxies, and runtime network policy are outside
+the verified scope. Known opaque returns affecting modeled destination
+roles can produce `PARTIAL` coverage.
+
+### Reflected XSS production rule
+
+The shared `XSS` entry specifies `CWE-79`, strategy `TAINT`, and target
+`MANDATORY`. Its status is `PLANNED` and it omits severity. The approved
+analyzer-local `MEDIUM` fallback applies only to the missing XSS severity.
+Valid registry values take precedence. Publishing severity and updating
+registry status remain team coordination items.
+
+The rule checks argument 0 of a proven Express response chain
+`response.type('html').send(body)` or `response.type('text/html').send(body)`,
+including literal MIME parameters. It retains taint through supported
+expressions and local calls. Fixed HTML has no input taint. A verified
+`escape-html` result can supply the complete body or be the sole
+interpolation in a bare `p`, `div`, `span`, `strong`, or `em` element.
+Other compositions lose the text-only guarantee. Attribute, URL, and
+script contexts cannot reuse it. Opaque sanitizer-like returns feeding
+the modeled body produce an incomplete-analysis diagnostic.
+
+JSON responses, explicit plain-text responses, and unproven response
+objects are outside the HTML matcher. A bare `send` and separately set
+headers lack the required chain evidence. `render` remains extraction-only
+because its template context and escaping policy are unknown. Stored
+and DOM-based XSS, framework-specific escaping, and browser parsing
+outside these text patterns remain unverified.
+
+### NoSQL Injection production rule
+
+The shared `NOSQL_INJECTION` entry specifies `CWE-943`, strategy `TAINT`,
+and target `MANDATORY`. It omits severity and still lists the status as
+`PLANNED`. The approved analyzer-local `HIGH` fallback applies only when
+this entry omits severity. A valid registry severity takes precedence.
+Publication and registry status reconciliation remain team coordination items.
+
+The rule checks argument 0 of `find`, `findOne`, `findOneAndUpdate`,
+`updateOne`, and `deleteOne` on supported MongoDB collection and Mongoose
+model receivers. Projection, update payloads, and options stay outside
+the filter role. Filter-specific evidence follows direct request values,
+modeled properties, tainted computed keys, and supported local calls.
+Computed-key provenance stays separate from ordinary object reads.
+
+A fixed filter rebuilt from verified scalar values is accepted in
+ordinary data positions. Supported evidence includes branch-local
+`typeof` checks, integer validation, and proven primitive conversion.
+Computed keys, unknown structure, and tainted values under modeled
+interpreted keys such as `$where`, `$regex`, and `$expr` retain their
+filter evidence even with scalar conversion. The analysis does not
+interpret arbitrary query-schema validators, Mongoose casting or
+sanitizer settings, runtime serialization, or all MongoDB operators.
+Opaque returns reaching a supported filter role can produce partial
+coverage. Update-document analysis and Mass Assignment remain separate.
+
+## Phase 4 mixed integration verification
+
+Run `node --test analyzer/test/phase4Integration.test.js analyzer/test/productionRules.test.js`
+from the repository root. The integration test executes the analyzer CLI
+twice per fixture and compares both runs. It checks schema 2.0, semantic
+references, ordered witnesses, registry-backed metadata, and exact counts.
+The production instrumentation test checks that all eight rules share one
+registry execution, context, and taint computation.
+
+`analyzer/test/fixtures/phase4-expectations.json` was authored by reading
+the fixture source before running the analyzer. Each finding row records
+the rule ID, source expression, source file, sink file, sink line, route,
+and witness expectation. `direct` means no intermediate node, `local`
+requires a same-file intermediate, and a file name requires an intermediate
+from that helper module. The manifest contains expectations and is separate
+from analyzer output.
+
+| Static fixture | Expected coverage and findings |
+| --- | --- |
+| `phase4-mixed-vulnerable` | Complete. Eight findings across two registered controller routes, including one source shared by SQL and SSRF and three helper-module witnesses. |
+| `phase4-mixed-safe` | Complete. Zero findings for the tested fixed paths and destinations, bound SQL values, direct process arguments, fixed code, encoded HTML text, and fixed filter shapes with verified scalars. |
+| `phase4-mixed-partial` | Partial. Two findings retained on valid routes and one parse diagnostic for `broken.js`. |
+| `phase4-cross-rule` | Complete. HTML encoding protects HTML text while its taint still reaches code evaluation. Two independent findings share a source line, and converging redirect paths yield one finding. |
+
+These fixtures verify the supported static patterns. The rule-specific
+limitations above still apply. Fixture dependencies are never loaded,
+and the fixtures contain no runnable test harness or real credentials.
+
+## Phase 4 controlled accuracy and timing
+
+Run `node --test analyzer/test/phase4Accuracy.test.js` to replay the
+independently labeled [88-case dataset](../test/fixtures/phase4-accuracy.js).
+The test prints a JSON diagnostic per case with its label, rationale,
+observed target-rule detection, unrelated rule IDs, coverage, and
+classification. The unit of measurement is the case. Multiple findings
+for one target rule count as one detection. An unrelated finding is never
+credited to the target rule. A negative response under partial coverage
+does not count as a true negative. Manually marked unsupported scenarios
+remain outside the binary denominators regardless of reported coverage.
+
+The 80 supported cases yielded 40 TP, 40 TN, 0 FP, and 0 FN. Each of the
+eight rules yielded 5 TP, 5 TN, 0 FP, and 0 FN, so per-rule and pooled
+precision, recall, and F1 were all 100% on these fixtures. Eight cases
+(9.1%) were unsupported or inconclusive. Their reasons include opaque
+returns, unknown shell options, dynamic redirect overloads, runtime
+symlinks and DNS, unknown template escaping, and unresolved database
+provenance. These scores describe the controlled dataset only.
+
+The original 15-case subset is replayed separately by
+`test/phase3Verification.test.js`. It currently yields 7 TP, 6 TN, 0 FP,
+0 FN, and 2 unsupported. Its Phase 3 figures were 6 TP, 5 TN, 1 FP, 1 FN,
+and 2 unsupported. The two corrected cases use the original labels.
+
+Run `node analyzer/test/phase4Performance.js` for in-process timing with
+three warmups and the median of seven measurements per workload. The
+core includes parsing, model building, and taint tracing. The second
+measurement includes eight-rule dispatch with the same computed taint
+and excludes filesystem traversal and serialization. The scenarios
+replay the Phase 3 workload shapes with verified process imports added.
+The input and timing scope differ from the historical run.
+
+| Workload (Windows x64, Node 24.13.0) | Files | Bytes | Core ms | With rules ms | Outcome |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Size series | 1 | 140 | 1.69 | 2.11 | Complete |
+| Size series | 8 | 1,120 | 7.08 | 9.80 | Complete |
+| Size series | 32 | 4,502 | 19.50 | 28.35 | Complete |
+| Deep chain | 1 | 2,070 | 20.38 | 23.69 | `RULE_INCOMPLETE` |
+| Recursion | 1 | 97 | 0.97 | 1.18 | `CALL_ANALYSIS_LIMIT` |
+| Cycle | 1 | 85 | 0.50 | 0.72 | Complete |
+
+## Phase 4 handover
+
+The production pipeline parses discovered JavaScript, builds the shared
+Program Model, computes bounded taint once, and runs eight rules through
+one read-only context. The Finding Builder deduplicates by rule, source,
+and sink. Serialization validates schema 2.0 and semantic references.
+
+| Enabled rule | CWE | Output severity for the tested cases | Supported sink scope |
+| --- | --- | --- | --- |
+| `SQL_INJECTION` | CWE-89 | HIGH | Verified MySQL and PostgreSQL statement roles. Bound values stay separate. |
+| `COMMAND_INJECTION` | CWE-78 | HIGH | Verified Node shell commands, executables, and explicit-shell spawn arrays. |
+| `CODE_EXECUTION` | CWE-95 | HIGH | Unshadowed `eval` and the final body argument to `Function`. |
+| `OPEN_REDIRECT` | CWE-601 | MEDIUM | Verified Express response destination with optional literal status. |
+| `PATH_TRAVERSAL` | CWE-22 | HIGH | Supported Node file paths and Express file-response paths or inline roots. |
+| `SSRF` | CWE-918 | HIGH | Supported outbound URL and destination option roles. |
+| `XSS` | CWE-79 | MEDIUM | Explicit Express HTML body in the tested reflected-output patterns. |
+| `NOSQL_INJECTION` | CWE-943 | HIGH | Supported MongoDB and Mongoose filter structure and interpreted inputs. |
+
+All eight rules use `TAINT`. The five additions use the individually
+approved local severity fallbacks because their shared registry entries
+omit severity. Valid shared values take precedence. Those entries still
+say `PLANNED`; runtime enablement is reported by `coverage.enabledRuleIds`.
+
+The generated files in [the example directory](../contracts/examples/) are
+`phase4-mixed-vulnerable.json`, `phase4-mixed-safe.json`,
+`phase4-mixed-partial.json`, and `phase4-cross-rule.json`. They are actual
+CLI output. Run `node analyzer/scanner.js analyzer/test/fixtures/<fixture>`
+from the repository root to regenerate each file using its corresponding
+fixture directory. Historical examples remain available.
+
+- **Jayant, backend and AI.** Consume the schema 2.0 finding IDs, registry
+  types and CWE IDs, evidence, sink locations, route IDs, and ordered flow.
+  IDs are deterministic for equivalent inputs and scan settings. Source
+  edits can change IDs. Pass coverage and diagnostics through to reports.
+  AI explanations should describe the observed paths, relevant supported
+  validation, and gaps in static analysis without inferring exploitability
+  or revealing unrelated source text.
+- **Ravish, graph engine.** Use the Phase 4 generated analyzer files as graph
+  input. Join source and sink IDs through ordered flow nodes and existing
+  relationship edges. Resolve function ownership from entities, and use
+  the finding's route IDs where established. A route may contain several
+  findings, a source may reach several sinks, and unrelated findings may
+  share a line. Retain valid findings in partial scans. The current graph
+  engine still gates analyzer input at schema 1.0.
+- **Frontend.** Display types, severity, confidence, and evidence from the
+  payload. Show complete or partial modeled coverage and diagnostics.
+  Zero findings means the enabled rules emitted zero findings in the
+  modeled scope. Advertise only the eight enabled categories.
+
+Backend, graph, and frontend integration have not been verified together.
+The shared pack is still untracked and required at runtime for the schema
+and rule registry. A fresh checkout needs that pack supplied separately.
+
+## Phase 5 implementation reference
+
+The seven entries below are mandatory and planned in the shared registry.
+It omits their severities. Confirm severity with the team before enabling
+any rule. Rules can reuse parsed Babel ASTs, lexical bindings, API
+provenance, and the common registration interface. Standalone findings
+should provide a parsed file, line, title, evidence, severity and
+confidence, with no fabricated source-to-sink flow.
+
+| Registry ID and metadata | Recognition and test boundaries |
+| --- | --- |
+| `HARDCODED_CREDENTIALS` · CWE-798 · PATTERN | Tie a direct literal assignment or verified credential option to credential use. Test an inert synthetic literal against environment references and known placeholders. Redact literal values in evidence. Names alone can match fixtures or unrelated configuration. |
+| `WEAK_CRYPTOGRAPHY` · CWE-327 · PATTERN | Resolve the Node crypto API and a literal algorithm in a security-sensitive call. Test weak and modern algorithms plus an unrelated lookalike. Non-security checksums require separate context. |
+| `INSECURE_COOKIE_CONFIGURATION` · CWE-614/CWE-1004 · CONFIGURATION | Resolve Express response ownership and explicit cookie options. Test an insecure sensitive cookie and a hardened one, with preferences and unknown options as separate cases. Scope flag requirements to the cookie's purpose. |
+| `INSECURE_JWT_VERIFICATION` · CWE-347 · PATTERN | Resolve the JWT package and establish whether decoded data is relied on for trust without verified integrity. Test trusted decode-only use separately from an unsafe trust decision and supported verification. Library option and algorithm semantics need bounded recognition. |
+| `ERROR_INFORMATION_EXPOSURE` · CWE-209 · PATTERN | Connect an identifiable error object or stack field to a supported response. Test raw client-visible error details against generic responses and server-only logging. Unrelated objects with a `message` field need distinct handling. |
+| `INSECURE_RANDOMNESS` · CWE-338 · PATTERN | Require evidence that unshadowed `Math.random` supplies a security-sensitive value. Test token generation against vetted randomness and non-security sampling. Variable names alone provide weak evidence. |
+| `DISABLED_TLS_VERIFICATION` · CWE-295 · CONFIGURATION | Resolve supported TLS or HTTPS configuration and an explicit setting disabling verification. Test verified enabled and disabled configurations plus unrelated objects. Unknown agent options and runtime configuration remain separate. |
+
 ## Phase 3 integration example
 
 `analyzer/contracts/examples/phase3-role-flow.json` is actual CLI output
@@ -471,8 +762,9 @@ from `analyzer/test/fixtures/phase3-role-flow`. Regenerate it with
 `node analyzer/scanner.js analyzer/test/fixtures/phase3-role-flow` from the
 repository root. The example exercises an Express source, a local helper
 return, explicit shell argument flow, direct process arguments, and an
-extraction-only redirect sink. The three Phase 1 examples remain historical
-references and their matching fixtures still emit identical bytes.
+redirect sink that was extraction-only when the example was generated.
+The Phase 1 and Phase 3 examples remain historical references. Current
+scans include the expanded enabled-rule list and can report redirect findings.
 
 Jayant's backend should accept schema 2.0, preserve diagnostics and partial
 coverage, and keep the serialized entity and finding references intact.

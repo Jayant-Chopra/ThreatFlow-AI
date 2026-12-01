@@ -176,7 +176,7 @@ test('rejects invalid standalone locations, metadata and references through the 
   }
 });
 
-test('ordinary scans enable only the three existing production rules', () => {
+test('ordinary scans enable only implemented production rules', () => {
   const fixtures = path.join(__dirname, 'fixtures');
   for (const [project, count] of [['pipeline-vulnerable', 3], ['pipeline-safe', 0]]) {
     const output = analyzeProject(path.join(fixtures, project));

@@ -13,6 +13,17 @@ function addSafety(value, fact) {
   return { ...value, safety: [...new Map([...(value.safety ?? []), fact].map((entry) => [factKey(entry), entry])).values()] };
 }
 
+function getHtmlTextTemplateFact(node, value) {
+  if (node.expressions.length !== 1 || !value.safety?.some(({ kind, context, guarantee }) =>
+    kind === 'encoding' && context === 'html-text' && guarantee === 'escaped-html-text')) {
+    return null;
+  }
+  const [opening, closing] = node.quasis.map(({ value: { cooked } }) => cooked);
+  const tag = /^<(p|div|span|strong|em)>$/.exec(opening)?.[1];
+  return tag && closing === `</${tag}>`
+    ? safetyFact('encoding', 'html-text', 'encoded-html-text-wrapper') : null;
+}
+
 function isGlobal(path, name) {
   return path.isIdentifier({ name }) && !path.scope.getBinding(name);
 }
@@ -23,10 +34,17 @@ function importedMember(origin, module, members) {
 }
 
 function getSafetyTransform(call, origin) {
-  if (!call.isCallExpression() || call.node.arguments.some(({ type }) => type === 'SpreadElement')) {
+  if (call.node.arguments.some(({ type }) => type === 'SpreadElement')) {
     return null;
   }
   const callee = call.get('callee');
+  if (call.isNewExpression() && call.node.arguments.length >= 1 && call.node.arguments.length <= 2 &&
+      (isGlobal(callee, 'URL') || importedMember(origin, 'url', 'URL'))) {
+    return { fact: safetyFact('parsing', 'outbound-destination', 'parsed-url'), inputs: null };
+  }
+  if (!call.isCallExpression()) {
+    return null;
+  }
   if (origin?.kind === 'package' && origin.module === 'escape-html' &&
       (origin.memberPath.join('.') === 'default' ||
        (origin.importForm === 'require' && origin.memberPath.length === 0))) {
@@ -114,14 +132,28 @@ function destinationFacts(literal) {
   return [];
 }
 
+function isLinuxGuard(test) {
+  if (!test.isBinaryExpression({ operator: '===' })) {
+    return false;
+  }
+  const left = test.get('left');
+  return test.get('right').isStringLiteral({ value: 'linux' }) &&
+    left.isMemberExpression() && !left.node.computed && left.node.property.name === 'platform' &&
+    isGlobal(left.get('object'), 'process');
+}
+
 function getGuardFacts(test, getOrigin, truthy = true) {
   if (test.isUnaryExpression({ operator: '!' })) {
     return getGuardFacts(test.get('argument'), getOrigin, !truthy);
   }
   if (test.isLogicalExpression({ operator: '&&' }) && truthy) {
     const target = containedBinding(test, getOrigin);
+    const guardedPath = containedBinding(test.get('left'), getOrigin);
     return [
       ...(target ? [{ binding: target, fact: safetyFact('validation', 'filesystem-path', 'lexical-posix-containment') }] : []),
+      ...(guardedPath && isLinuxGuard(test.get('right'))
+        ? [{ binding: guardedPath, fact: safetyFact('validation', 'filesystem-path', 'linux-lexical-containment') }]
+        : []),
       // The right side may replace a value checked on the left.
       ...getGuardFacts(test.get('right'), getOrigin)
     ];
@@ -157,4 +189,4 @@ function getGuardFacts(test, getOrigin, truthy = true) {
   return binding ? facts.map((fact) => ({ binding, fact })) : [];
 }
 
-module.exports = { addSafety, commonSafety, getGuardFacts, getSafetyTransform, safetyFact };
+module.exports = { addSafety, commonSafety, getGuardFacts, getHtmlTextTemplateFact, getSafetyTransform, safetyFact };

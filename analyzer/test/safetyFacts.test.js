@@ -78,7 +78,10 @@ test('keeps proven HTML encoding through assignment, drops it on concatenation a
   assert.deepEqual(details.map(guarantees), [
     ['escaped-html-text'], ['escaped-html-text'], [], [], ['percent-encoded-component']
   ]);
-  assert.deepEqual(findings, [['CODE_EXECUTION', 'request.query.html']]);
+  assert.deepEqual(findings, [
+    ['CODE_EXECUTION', 'request.query.html'], ['OPEN_REDIRECT', 'request.query.url'],
+    ['XSS', 'request.query.html'], ['XSS', 'request.query.extra'], ['XSS', 'request.query.raw']
+  ]);
 });
 
 test('keeps validation within the guarded branch and invalidates it on overwrite', () => {
@@ -112,10 +115,13 @@ test('records only lexical path containment and exact destination validation', (
     ['normalized-path', 'lexical-posix-containment'], ['normalized-path'],
     ['exact-https-literal', 'exact-https-literal'], []
   ]);
-  assert.deepEqual(findings, []);
+  assert.deepEqual(findings, [
+    ['PATH_TRAVERSAL', 'req.query.path'], ['PATH_TRAVERSAL', 'req.query.path'],
+    ['SSRF', 'req.query.destination'], ['SSRF', 'req.query.destination']
+  ]);
 });
 
-test('exposes branch-specific redirect and document-filter facts without enabling future rules', () => {
+test('uses branch-specific redirect safety and NoSQL filter type facts', () => {
   const { details, findings } = analyze(`
     const app = require('express')();
     const records = require('mongoose').model('Fixture', {});
@@ -131,5 +137,7 @@ test('exposes branch-specific redirect and document-filter facts without enablin
   assert.deepEqual(details.map(guarantees), [['exact-relative-literal'], [], ['string'], []]);
   assert.ok(details.every(({ roleInputs }) => roleInputs[0].expression.sourceIds.length +
     roleInputs[0].expression.variableIds.length > 0));
-  assert.deepEqual(findings, []);
+  assert.deepEqual(findings, [
+    ['OPEN_REDIRECT', 'request.query.destination'], ['NOSQL_INJECTION', 'request.query.filter']
+  ]);
 });

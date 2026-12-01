@@ -1,4 +1,4 @@
-db.query('SELECT * FROM users');
+const { exec, execSync, spawn, spawnSync } = require('node:child_process'); db.query('SELECT * FROM users');
 db.query('SELECT * FROM users WHERE id = ?', [id]);
 exec(command);
 execSync(command);

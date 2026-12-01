@@ -65,7 +65,7 @@ test('integrates cross-file returns, call-site isolation, property flow, joins a
 });
 
 test('walks actual edges, terminates on a graph cycle and rejects a missing final edge', () => {
-  const { programModel: model } = build({ 'app.js': 'const a = req.query.value; const b = a; exec(b);' });
+  const { programModel: model } = build({ 'app.js': "import { exec } from 'node:child_process'; const a = req.query.value; const b = a; exec(b);" });
   const [a, b] = model.variables;
   model.relationships.push({ from: b.id, to: a.id, type: 'VARIABLE_TO_VARIABLE' });
   assert.equal(analyzeTaint(model).sinks[0].arguments[0].paths.length, 1);
@@ -74,7 +74,7 @@ test('walks actual edges, terminates on a graph cycle and rejects a missing fina
 });
 
 test('bounds branching path enumeration while deduplicating verified findings', () => {
-  const lines = ['const v0 = req.query.value;'];
+  const lines = ["import { exec } from 'node:child_process'; const v0 = req.query.value;"];
   for (let i = 0; i < 13; i++) {
     lines.push(`const a${i} = v${i}; const b${i} = v${i};`,
       `const v${i + 1} = condition ? a${i} : b${i};`);
@@ -99,10 +99,10 @@ test('production scan retains verified findings and reports incomplete paths and
     fs.rmdirSync(root);
   });
   const chain = Array.from({ length: 130 }, (_, index) => `const v${index + 1} = v${index};`);
-  fs.writeFileSync(path.join(root, 'deep.js'), ['const v0 = req.query.deep;', ...chain, 'exec(v130);'].join('\n'));
+  fs.writeFileSync(path.join(root, 'deep.js'), ["import { exec } from 'node:child_process'; const v0 = req.query.deep;", ...chain, 'exec(v130);'].join('\n'));
   fs.writeFileSync(path.join(root, 'opaque.js'), 'eval(opaque(req.query.unknown));');
   fs.writeFileSync(path.join(root, 'recursive.js'), 'function again(value) { return again(value); } again(req.query.loop);');
-  fs.writeFileSync(path.join(root, 'verified.js'), 'exec(req.query.verified);');
+  fs.writeFileSync(path.join(root, 'verified.js'), "import { exec } from 'node:child_process'; exec(req.query.verified);");
   const output = analyzeProject(root);
   assert.deepEqual(output, analyzeProject(root));
   assert.deepEqual(validateAnalyzerOutput(output), { valid: true, errors: [] });
