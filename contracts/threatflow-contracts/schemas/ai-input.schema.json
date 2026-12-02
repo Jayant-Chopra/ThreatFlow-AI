@@ -1,0 +1,409 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "scanId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "coverage": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "enum": [
+            "COMPLETE",
+            "PARTIAL"
+          ]
+        },
+        "enabledRuleIds": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "SQL_INJECTION",
+              "COMMAND_INJECTION",
+              "CODE_EXECUTION",
+              "NOSQL_INJECTION",
+              "XSS",
+              "PATH_TRAVERSAL",
+              "SSRF",
+              "OPEN_REDIRECT",
+              "HARDCODED_CREDENTIALS",
+              "WEAK_CRYPTOGRAPHY",
+              "INSECURE_COOKIE_CONFIGURATION",
+              "INSECURE_JWT_VERIFICATION",
+              "ERROR_INFORMATION_EXPOSURE",
+              "INSECURE_RANDOMNESS",
+              "DISABLED_TLS_VERIFICATION",
+              "PROTOTYPE_POLLUTION",
+              "REDOS",
+              "MASS_ASSIGNMENT",
+              "UNSAFE_DESERIALIZATION",
+              "UNRESTRICTED_FILE_UPLOAD"
+            ]
+          }
+        }
+      },
+      "required": [
+        "status",
+        "enabledRuleIds"
+      ],
+      "additionalProperties": false
+    },
+    "riskSummary": {
+      "type": "object",
+      "properties": {
+        "severityCounts": {
+          "type": "object",
+          "properties": {
+            "LOW": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "MEDIUM": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "HIGH": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "CRITICAL": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "LOW",
+            "MEDIUM",
+            "HIGH",
+            "CRITICAL"
+          ],
+          "additionalProperties": false
+        },
+        "overallSeverity": {
+          "anyOf": [
+            {
+              "enum": [
+                "LOW",
+                "MEDIUM",
+                "HIGH",
+                "CRITICAL"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "findingCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "attackPathCount": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "severityCounts",
+        "overallSeverity",
+        "findingCount",
+        "attackPathCount"
+      ],
+      "additionalProperties": false
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "finding": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "type": {
+                "enum": [
+                  "SQL_INJECTION",
+                  "COMMAND_INJECTION",
+                  "CODE_EXECUTION",
+                  "NOSQL_INJECTION",
+                  "XSS",
+                  "PATH_TRAVERSAL",
+                  "SSRF",
+                  "OPEN_REDIRECT",
+                  "HARDCODED_CREDENTIALS",
+                  "WEAK_CRYPTOGRAPHY",
+                  "INSECURE_COOKIE_CONFIGURATION",
+                  "INSECURE_JWT_VERIFICATION",
+                  "ERROR_INFORMATION_EXPOSURE",
+                  "INSECURE_RANDOMNESS",
+                  "DISABLED_TLS_VERIFICATION",
+                  "PROTOTYPE_POLLUTION",
+                  "REDOS",
+                  "MASS_ASSIGNMENT",
+                  "UNSAFE_DESERIALIZATION",
+                  "UNRESTRICTED_FILE_UPLOAD"
+                ]
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1
+              },
+              "severity": {
+                "enum": [
+                  "LOW",
+                  "MEDIUM",
+                  "HIGH",
+                  "CRITICAL"
+                ]
+              },
+              "confidence": {
+                "enum": [
+                  "LOW",
+                  "MEDIUM",
+                  "HIGH"
+                ]
+              },
+              "cweIds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "detectionMethod": {
+                "enum": [
+                  "TAINT",
+                  "PATTERN",
+                  "CONFIGURATION",
+                  "ADVANCED"
+                ]
+              },
+              "file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "line": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "source": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "sink": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "route": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "routeIds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "flow": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "sourceId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "sinkId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "nodeIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    },
+                    "required": [
+                      "sourceId",
+                      "sinkId",
+                      "nodeIds"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "evidence": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "id",
+              "type",
+              "title",
+              "severity",
+              "confidence",
+              "cweIds",
+              "detectionMethod",
+              "file",
+              "line",
+              "source",
+              "sink",
+              "route",
+              "routeIds",
+              "flow",
+              "evidence"
+            ],
+            "additionalProperties": false
+          },
+          "attackPaths": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "findingId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "routeId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "nodeIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "edgeIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "severity": {
+                  "enum": [
+                    "LOW",
+                    "MEDIUM",
+                    "HIGH",
+                    "CRITICAL"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "findingId",
+                "routeId",
+                "nodeIds",
+                "edgeIds",
+                "severity"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "codeEvidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "file": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "startLine": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "endLine": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "content": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "redacted": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "file",
+                "startLine",
+                "endLine",
+                "content",
+                "redacted"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "finding",
+          "attackPaths",
+          "codeEvidence"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "scanId",
+    "coverage",
+    "riskSummary",
+    "findings"
+  ],
+  "additionalProperties": false
+}

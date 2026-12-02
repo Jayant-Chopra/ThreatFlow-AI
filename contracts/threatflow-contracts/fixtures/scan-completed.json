@@ -1,0 +1,395 @@
+{
+  "id": "scan_001",
+  "status": "COMPLETED",
+  "createdAt": "2026-11-30T06:00:00Z",
+  "completedAt": "2026-11-30T06:00:03Z",
+  "analyzer": {
+    "schemaVersion": "2.0",
+    "project": {
+      "name": "contract-demo"
+    },
+    "files": [
+      {
+        "path": "controllers/users.js",
+        "language": "JavaScript",
+        "status": "PARSED"
+      },
+      {
+        "path": "config.js",
+        "language": "JavaScript",
+        "status": "PARSED"
+      }
+    ],
+    "routes": [
+      {
+        "id": "route_001",
+        "method": "GET",
+        "path": "/users",
+        "file": "controllers/users.js",
+        "line": 1,
+        "handler": null
+      }
+    ],
+    "functions": [
+      {
+        "id": "func_001",
+        "name": null,
+        "file": "controllers/users.js",
+        "line": 1
+      }
+    ],
+    "sources": [
+      {
+        "id": "source_001",
+        "type": "HTTP_INPUT",
+        "expression": "req.query.id",
+        "file": "controllers/users.js",
+        "line": 2,
+        "functionId": "func_001"
+      }
+    ],
+    "sinks": [
+      {
+        "id": "sink_001",
+        "type": "DATABASE",
+        "name": "db.query",
+        "file": "controllers/users.js",
+        "line": 4,
+        "functionId": "func_001"
+      }
+    ],
+    "variables": [
+      {
+        "id": "var_001",
+        "name": "id",
+        "file": "controllers/users.js",
+        "line": 2
+      },
+      {
+        "id": "var_002",
+        "name": "sql",
+        "file": "controllers/users.js",
+        "line": 3
+      }
+    ],
+    "relationships": [
+      {
+        "from": "route_001",
+        "to": "func_001",
+        "type": "ROUTE_TO_FUNCTION"
+      },
+      {
+        "from": "func_001",
+        "to": "source_001",
+        "type": "FUNCTION_TO_SOURCE"
+      },
+      {
+        "from": "func_001",
+        "to": "sink_001",
+        "type": "FUNCTION_TO_SINK"
+      },
+      {
+        "from": "source_001",
+        "to": "var_001",
+        "type": "ASSIGNMENT"
+      },
+      {
+        "from": "var_001",
+        "to": "var_002",
+        "type": "VARIABLE_TO_VARIABLE"
+      },
+      {
+        "from": "var_002",
+        "to": "sink_001",
+        "type": "DATA_FLOW"
+      }
+    ],
+    "findings": [
+      {
+        "id": "finding_001",
+        "type": "SQL_INJECTION",
+        "title": "Potential SQL injection",
+        "severity": "HIGH",
+        "confidence": "HIGH",
+        "cweIds": [
+          "CWE-89"
+        ],
+        "detectionMethod": "TAINT",
+        "file": "controllers/users.js",
+        "line": 4,
+        "source": "req.query.id",
+        "sink": "db.query",
+        "route": "GET /users",
+        "routeIds": [
+          "route_001"
+        ],
+        "flow": {
+          "sourceId": "source_001",
+          "sinkId": "sink_001",
+          "nodeIds": [
+            "source_001",
+            "var_001",
+            "var_002",
+            "sink_001"
+          ]
+        },
+        "evidence": "Untrusted input is concatenated into SQL text."
+      },
+      {
+        "id": "finding_002",
+        "type": "DISABLED_TLS_VERIFICATION",
+        "title": "TLS certificate verification disabled",
+        "severity": "HIGH",
+        "confidence": "HIGH",
+        "cweIds": [
+          "CWE-295"
+        ],
+        "detectionMethod": "CONFIGURATION",
+        "file": "config.js",
+        "line": 1,
+        "source": null,
+        "sink": null,
+        "route": null,
+        "routeIds": [],
+        "flow": null,
+        "evidence": "TLS client options explicitly disable certificate verification."
+      }
+    ],
+    "diagnostics": [],
+    "coverage": {
+      "status": "COMPLETE",
+      "enabledRuleIds": [
+        "SQL_INJECTION",
+        "COMMAND_INJECTION",
+        "CODE_EXECUTION",
+        "DISABLED_TLS_VERIFICATION"
+      ]
+    },
+    "summary": {
+      "filesAnalyzed": 2,
+      "routesFound": 1,
+      "functionsFound": 1,
+      "sourcesFound": 1,
+      "sinksFound": 1,
+      "variablesFound": 2,
+      "relationshipsFound": 6,
+      "findingsFound": 2
+    }
+  },
+  "graph": {
+    "schemaVersion": "2.0",
+    "nodes": [
+      {
+        "id": "route_001",
+        "type": "route",
+        "data": {
+          "label": "/users",
+          "entityId": "route_001",
+          "severity": null
+        },
+        "position": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "id": "func_001",
+        "type": "function",
+        "data": {
+          "label": "Anonymous handler",
+          "entityId": "func_001",
+          "severity": null
+        },
+        "position": {
+          "x": 0,
+          "y": 100
+        }
+      },
+      {
+        "id": "source_001",
+        "type": "source",
+        "data": {
+          "label": "req.query.id",
+          "entityId": "source_001",
+          "severity": null
+        },
+        "position": {
+          "x": 0,
+          "y": 200
+        }
+      },
+      {
+        "id": "var_001",
+        "type": "variable",
+        "data": {
+          "label": "id",
+          "entityId": "var_001",
+          "severity": null
+        },
+        "position": {
+          "x": 0,
+          "y": 300
+        }
+      },
+      {
+        "id": "var_002",
+        "type": "variable",
+        "data": {
+          "label": "sql",
+          "entityId": "var_002",
+          "severity": null
+        },
+        "position": {
+          "x": 0,
+          "y": 400
+        }
+      },
+      {
+        "id": "sink_001",
+        "type": "sink",
+        "data": {
+          "label": "db.query",
+          "entityId": "sink_001",
+          "severity": null
+        },
+        "position": {
+          "x": 0,
+          "y": 500
+        }
+      },
+      {
+        "id": "finding_001",
+        "type": "finding",
+        "data": {
+          "label": "Potential SQL injection",
+          "entityId": "finding_001",
+          "severity": "HIGH"
+        },
+        "position": {
+          "x": 0,
+          "y": 600
+        }
+      },
+      {
+        "id": "finding_002",
+        "type": "finding",
+        "data": {
+          "label": "TLS certificate verification disabled",
+          "entityId": "finding_002",
+          "severity": "HIGH"
+        },
+        "position": {
+          "x": 0,
+          "y": 700
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "edge_001",
+        "source": "route_001",
+        "target": "func_001",
+        "type": "default",
+        "data": {
+          "relationshipType": "ROUTE_TO_FUNCTION"
+        }
+      },
+      {
+        "id": "edge_002",
+        "source": "func_001",
+        "target": "source_001",
+        "type": "default",
+        "data": {
+          "relationshipType": "FUNCTION_TO_SOURCE"
+        }
+      },
+      {
+        "id": "edge_003",
+        "source": "func_001",
+        "target": "sink_001",
+        "type": "default",
+        "data": {
+          "relationshipType": "FUNCTION_TO_SINK"
+        }
+      },
+      {
+        "id": "edge_004",
+        "source": "source_001",
+        "target": "var_001",
+        "type": "default",
+        "data": {
+          "relationshipType": "ASSIGNMENT"
+        }
+      },
+      {
+        "id": "edge_005",
+        "source": "var_001",
+        "target": "var_002",
+        "type": "default",
+        "data": {
+          "relationshipType": "VARIABLE_TO_VARIABLE"
+        }
+      },
+      {
+        "id": "edge_006",
+        "source": "var_002",
+        "target": "sink_001",
+        "type": "default",
+        "data": {
+          "relationshipType": "DATA_FLOW"
+        }
+      },
+      {
+        "id": "edge_007",
+        "source": "sink_001",
+        "target": "finding_001",
+        "type": "default",
+        "data": {
+          "relationshipType": "SINK_TO_FINDING"
+        }
+      }
+    ],
+    "attackPaths": [
+      {
+        "id": "path_001",
+        "findingId": "finding_001",
+        "routeId": "route_001",
+        "nodeIds": [
+          "route_001",
+          "func_001",
+          "source_001",
+          "var_001",
+          "var_002",
+          "sink_001",
+          "finding_001"
+        ],
+        "edgeIds": [
+          "edge_001",
+          "edge_002",
+          "edge_004",
+          "edge_005",
+          "edge_006",
+          "edge_007"
+        ],
+        "severity": "HIGH"
+      }
+    ],
+    "standaloneFindingIds": [
+      "finding_002"
+    ],
+    "unresolvedFindingIds": [],
+    "riskSummary": {
+      "severityCounts": {
+        "LOW": 0,
+        "MEDIUM": 0,
+        "HIGH": 2,
+        "CRITICAL": 0
+      },
+      "overallSeverity": "HIGH",
+      "findingCount": 2,
+      "attackPathCount": 1
+    },
+    "chokepoints": []
+  },
+  "error": null
+}

@@ -1,0 +1,173 @@
+{
+  "schemaVersion": "2.0",
+  "project": {
+    "name": "contract-demo"
+  },
+  "files": [
+    {
+      "path": "controllers/users.js",
+      "language": "JavaScript",
+      "status": "PARSED"
+    },
+    {
+      "path": "config.js",
+      "language": "JavaScript",
+      "status": "PARSED"
+    }
+  ],
+  "routes": [
+    {
+      "id": "route_001",
+      "method": "GET",
+      "path": "/users",
+      "file": "controllers/users.js",
+      "line": 1,
+      "handler": null
+    }
+  ],
+  "functions": [
+    {
+      "id": "func_001",
+      "name": null,
+      "file": "controllers/users.js",
+      "line": 1
+    }
+  ],
+  "sources": [
+    {
+      "id": "source_001",
+      "type": "HTTP_INPUT",
+      "expression": "req.query.id",
+      "file": "controllers/users.js",
+      "line": 2,
+      "functionId": "func_001"
+    }
+  ],
+  "sinks": [
+    {
+      "id": "sink_001",
+      "type": "DATABASE",
+      "name": "db.query",
+      "file": "controllers/users.js",
+      "line": 4,
+      "functionId": "func_001"
+    }
+  ],
+  "variables": [
+    {
+      "id": "var_001",
+      "name": "id",
+      "file": "controllers/users.js",
+      "line": 2
+    },
+    {
+      "id": "var_002",
+      "name": "sql",
+      "file": "controllers/users.js",
+      "line": 3
+    }
+  ],
+  "relationships": [
+    {
+      "from": "route_001",
+      "to": "func_001",
+      "type": "ROUTE_TO_FUNCTION"
+    },
+    {
+      "from": "func_001",
+      "to": "source_001",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_001",
+      "to": "sink_001",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "source_001",
+      "to": "var_001",
+      "type": "ASSIGNMENT"
+    },
+    {
+      "from": "var_001",
+      "to": "var_002",
+      "type": "VARIABLE_TO_VARIABLE"
+    },
+    {
+      "from": "var_002",
+      "to": "sink_001",
+      "type": "DATA_FLOW"
+    }
+  ],
+  "findings": [
+    {
+      "id": "finding_001",
+      "type": "SQL_INJECTION",
+      "title": "Potential SQL injection",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "cweIds": [
+        "CWE-89"
+      ],
+      "detectionMethod": "TAINT",
+      "file": "controllers/users.js",
+      "line": 4,
+      "source": "req.query.id",
+      "sink": "db.query",
+      "route": "GET /users",
+      "routeIds": [
+        "route_001"
+      ],
+      "flow": {
+        "sourceId": "source_001",
+        "sinkId": "sink_001",
+        "nodeIds": [
+          "source_001",
+          "var_001",
+          "var_002",
+          "sink_001"
+        ]
+      },
+      "evidence": "Untrusted input is concatenated into SQL text."
+    },
+    {
+      "id": "finding_002",
+      "type": "DISABLED_TLS_VERIFICATION",
+      "title": "TLS certificate verification disabled",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "cweIds": [
+        "CWE-295"
+      ],
+      "detectionMethod": "CONFIGURATION",
+      "file": "config.js",
+      "line": 1,
+      "source": null,
+      "sink": null,
+      "route": null,
+      "routeIds": [],
+      "flow": null,
+      "evidence": "TLS client options explicitly disable certificate verification."
+    }
+  ],
+  "diagnostics": [],
+  "coverage": {
+    "status": "COMPLETE",
+    "enabledRuleIds": [
+      "SQL_INJECTION",
+      "COMMAND_INJECTION",
+      "CODE_EXECUTION",
+      "DISABLED_TLS_VERIFICATION"
+    ]
+  },
+  "summary": {
+    "filesAnalyzed": 2,
+    "routesFound": 1,
+    "functionsFound": 1,
+    "sourcesFound": 1,
+    "sinksFound": 1,
+    "variablesFound": 2,
+    "relationshipsFound": 6,
+    "findingsFound": 2
+  }
+}
