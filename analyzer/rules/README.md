@@ -2009,6 +2009,29 @@ the analysis changes.
 
 ## Phase 8 release checkpoint
 
+The [frozen quickstart and teammate handover](../contracts/README.md)
+links to actual CLI and evidence examples. The production inventory above
+has eight TAINT, five PATTERN, two CONFIGURATION, and five ADVANCED rules.
+The shared registry labels three rules BASELINE and seventeen PLANNED and
+omits severity for all twenty. Effective severity uses the approved local
+fallbacks when absent. A valid authoritative severity takes precedence.
+Use `coverage.enabledRuleIds` to identify the rules enabled in a scan.
+
+| Evaluation | TP | TN | FP | FN | Precision | Recall | F1 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Historical controlled, 220 cases with 20 unsupported | 100 | 100 | 0 | 0 | 100% | 100% | 100% |
+| Initial unfamiliar, 40 cases | 17 | 20 | 0 | 3 | 100% | 85% | 91.89% |
+| Expanded unfamiliar, 43 cases | 20 | 20 | 0 | 3 | 100% | 86.96% | 93.02% |
+
+Historical metrics exclude the 20 unsupported cases. Three successful
+supplemental cases followed review of the initial misses. Detection code
+did not change between unfamiliar evaluations. The retained misses cover
+PostgreSQL instance provenance, extraction-only Node VM calls, and
+randomness outside recognized security-sensitive contexts. The cases share
+the analyzer's development process and do not establish independent
+benchmark results or general real-world accuracy. The full suite passed
+327 tests.
+
 Install locked dependencies with `npm ci --prefix analyzer` from the
 repository root. The package requires Node.js 18 or newer. Phase 8 used
 Node.js 24.13.0 on Windows x64. The shared analyzer schema and registry
