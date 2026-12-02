@@ -1,0 +1,215 @@
+{
+  "schemaVersion": "2.0",
+  "nodes": [
+    {
+      "id": "route_001",
+      "type": "route",
+      "data": {
+        "label": "/users",
+        "entityId": "route_001",
+        "severity": null
+      },
+      "position": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "func_001",
+      "type": "function",
+      "data": {
+        "label": "Anonymous handler",
+        "entityId": "func_001",
+        "severity": null
+      },
+      "position": {
+        "x": 0,
+        "y": 100
+      }
+    },
+    {
+      "id": "source_001",
+      "type": "source",
+      "data": {
+        "label": "req.query.id",
+        "entityId": "source_001",
+        "severity": null
+      },
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "var_001",
+      "type": "variable",
+      "data": {
+        "label": "id",
+        "entityId": "var_001",
+        "severity": null
+      },
+      "position": {
+        "x": 0,
+        "y": 300
+      }
+    },
+    {
+      "id": "var_002",
+      "type": "variable",
+      "data": {
+        "label": "sql",
+        "entityId": "var_002",
+        "severity": null
+      },
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "sink_001",
+      "type": "sink",
+      "data": {
+        "label": "db.query",
+        "entityId": "sink_001",
+        "severity": null
+      },
+      "position": {
+        "x": 0,
+        "y": 500
+      }
+    },
+    {
+      "id": "finding_001",
+      "type": "finding",
+      "data": {
+        "label": "Potential SQL injection",
+        "entityId": "finding_001",
+        "severity": "HIGH"
+      },
+      "position": {
+        "x": 0,
+        "y": 600
+      }
+    },
+    {
+      "id": "finding_002",
+      "type": "finding",
+      "data": {
+        "label": "TLS certificate verification disabled",
+        "entityId": "finding_002",
+        "severity": "HIGH"
+      },
+      "position": {
+        "x": 0,
+        "y": 700
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge_001",
+      "source": "route_001",
+      "target": "func_001",
+      "type": "default",
+      "data": {
+        "relationshipType": "ROUTE_TO_FUNCTION"
+      }
+    },
+    {
+      "id": "edge_002",
+      "source": "func_001",
+      "target": "source_001",
+      "type": "default",
+      "data": {
+        "relationshipType": "FUNCTION_TO_SOURCE"
+      }
+    },
+    {
+      "id": "edge_003",
+      "source": "func_001",
+      "target": "sink_001",
+      "type": "default",
+      "data": {
+        "relationshipType": "FUNCTION_TO_SINK"
+      }
+    },
+    {
+      "id": "edge_004",
+      "source": "source_001",
+      "target": "var_001",
+      "type": "default",
+      "data": {
+        "relationshipType": "ASSIGNMENT"
+      }
+    },
+    {
+      "id": "edge_005",
+      "source": "var_001",
+      "target": "var_002",
+      "type": "default",
+      "data": {
+        "relationshipType": "VARIABLE_TO_VARIABLE"
+      }
+    },
+    {
+      "id": "edge_006",
+      "source": "var_002",
+      "target": "sink_001",
+      "type": "default",
+      "data": {
+        "relationshipType": "DATA_FLOW"
+      }
+    },
+    {
+      "id": "edge_007",
+      "source": "sink_001",
+      "target": "finding_001",
+      "type": "default",
+      "data": {
+        "relationshipType": "SINK_TO_FINDING"
+      }
+    }
+  ],
+  "attackPaths": [
+    {
+      "id": "path_001",
+      "findingId": "finding_001",
+      "routeId": "route_001",
+      "nodeIds": [
+        "route_001",
+        "func_001",
+        "source_001",
+        "var_001",
+        "var_002",
+        "sink_001",
+        "finding_001"
+      ],
+      "edgeIds": [
+        "edge_001",
+        "edge_002",
+        "edge_004",
+        "edge_005",
+        "edge_006",
+        "edge_007"
+      ],
+      "severity": "HIGH"
+    }
+  ],
+  "standaloneFindingIds": [
+    "finding_002"
+  ],
+  "unresolvedFindingIds": [],
+  "riskSummary": {
+    "severityCounts": {
+      "LOW": 0,
+      "MEDIUM": 0,
+      "HIGH": 2,
+      "CRITICAL": 0
+    },
+    "overallSeverity": "HIGH",
+    "findingCount": 2,
+    "attackPathCount": 1
+  },
+  "chokepoints": []
+}

@@ -1,0 +1,132 @@
+{
+  "schemaVersion": "2.0",
+  "project": {
+    "name": "pipeline-safe"
+  },
+  "files": [
+    {
+      "path": "app.js",
+      "language": "JavaScript",
+      "status": "PARSED"
+    }
+  ],
+  "routes": [
+    {
+      "id": "route_001",
+      "method": "GET",
+      "path": "/health",
+      "file": "app.js",
+      "line": 9,
+      "handler": "handler"
+    }
+  ],
+  "functions": [
+    {
+      "id": "func_001",
+      "name": "handler",
+      "file": "app.js",
+      "line": 1
+    }
+  ],
+  "sources": [
+    {
+      "id": "source_001",
+      "type": "HTTP_INPUT",
+      "expression": "req.query.id",
+      "file": "app.js",
+      "line": 2,
+      "functionId": "func_001"
+    }
+  ],
+  "sinks": [
+    {
+      "id": "sink_001",
+      "type": "DATABASE",
+      "name": "db.query",
+      "file": "app.js",
+      "line": 3,
+      "functionId": "func_001"
+    },
+    {
+      "id": "sink_002",
+      "type": "COMMAND_EXECUTION",
+      "name": "exec",
+      "file": "app.js",
+      "line": 4,
+      "functionId": "func_001"
+    },
+    {
+      "id": "sink_003",
+      "type": "DANGEROUS_CODE_EXECUTION",
+      "name": "eval",
+      "file": "app.js",
+      "line": 5,
+      "functionId": "func_001"
+    }
+  ],
+  "variables": [
+    {
+      "id": "var_001",
+      "name": "id",
+      "file": "app.js",
+      "line": 2
+    }
+  ],
+  "relationships": [
+    {
+      "from": "source_001",
+      "to": "var_001",
+      "type": "ASSIGNMENT"
+    },
+    {
+      "from": "var_001",
+      "to": "sink_001",
+      "type": "DATA_FLOW"
+    },
+    {
+      "from": "route_001",
+      "to": "func_001",
+      "type": "ROUTE_TO_FUNCTION"
+    },
+    {
+      "from": "func_001",
+      "to": "source_001",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_001",
+      "to": "sink_001",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_001",
+      "to": "sink_002",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_001",
+      "to": "sink_003",
+      "type": "FUNCTION_TO_SINK"
+    }
+  ],
+  "findings": [],
+  "diagnostics": [],
+  "coverage": {
+    "status": "COMPLETE",
+    "enabledRuleIds": [
+      "SQL_INJECTION",
+      "COMMAND_INJECTION",
+      "CODE_EXECUTION"
+    ]
+  },
+  "summary": {
+    "filesAnalyzed": 1,
+    "routesFound": 1,
+    "functionsFound": 1,
+    "sourcesFound": 1,
+    "sinksFound": 3,
+    "variablesFound": 1,
+    "relationshipsFound": 7,
+    "findingsFound": 0
+  }
+}

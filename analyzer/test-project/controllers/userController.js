@@ -4,9 +4,9 @@ const db = {
   }
 };
 
-function exec(command) {
-  return command;
-}
+const { exec } = require('node:child_process');
+
+
 
 function getUser(req, res) {
   const id = req.query.id;

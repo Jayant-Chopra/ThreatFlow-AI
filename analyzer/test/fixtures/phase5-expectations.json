@@ -1,0 +1,56 @@
+{
+  "phase5-mixed-vulnerable": {
+    "coverage": "COMPLETE",
+    "count": 15,
+    "findings": [
+      ["SQL_INJECTION", "controllers.js", 9, "HIGH", "GET /search", "controllers.js"],
+      ["SSRF", "controllers.js", 10, "HIGH", "GET /search", "helper.js"],
+      ["COMMAND_INJECTION", "controllers.js", 11, "HIGH", "GET /search", "direct"],
+      ["PATH_TRAVERSAL", "controllers.js", 12, "HIGH", "GET /search", "helper.js"],
+      ["CODE_EXECUTION", "controllers.js", 16, "HIGH", "POST /display", "direct"],
+      ["OPEN_REDIRECT", "controllers.js", 17, "MEDIUM", "POST /display", "direct"],
+      ["XSS", "controllers.js", 18, "MEDIUM", "POST /display", "helper.js"],
+      ["NOSQL_INJECTION", "controllers.js", 19, "HIGH", "POST /display", "direct"],
+      ["HARDCODED_CREDENTIALS", "security.js", 7, "HIGH", null, null],
+      ["DISABLED_TLS_VERIFICATION", "security.js", 8, "HIGH", null, null],
+      ["WEAK_CRYPTOGRAPHY", "security.js", 10, "MEDIUM", null, null],
+      ["INSECURE_COOKIE_CONFIGURATION", "security.js", 11, "MEDIUM", null, null],
+      ["INSECURE_JWT_VERIFICATION", "security.js", 12, "HIGH", null, null],
+      ["INSECURE_RANDOMNESS", "security.js", 13, "MEDIUM", null, null],
+      ["ERROR_INFORMATION_EXPOSURE", "security.js", 16, "MEDIUM", null, null]
+    ]
+  },
+  "phase5-mixed-safe": { "coverage": "COMPLETE", "count": 0, "findings": [] },
+  "phase5-mixed-partial": {
+    "coverage": "PARTIAL",
+    "unparsed": "broken.js",
+    "count": 2,
+    "findings": [
+      ["HARDCODED_CREDENTIALS", "app.js", 3, "HIGH", null, null],
+      ["OPEN_REDIRECT", "app.js", 5, "MEDIUM", "GET /fixture", "direct"]
+    ]
+  },
+  "phase5-cross-strategy": {
+    "coverage": "COMPLETE",
+    "count": 4,
+    "findings": [
+      ["HARDCODED_CREDENTIALS", "app.js", 4, "HIGH", null, null],
+      ["CODE_EXECUTION", "app.js", 4, "HIGH", "GET /fixture", "direct"],
+      ["OPEN_REDIRECT", "app.js", 8, "MEDIUM", "GET /fixture", "app.js"],
+      ["INSECURE_COOKIE_CONFIGURATION", "app.js", 9, "MEDIUM", null, null]
+    ]
+  },
+  "phase5-redaction": {
+    "coverage": "PARTIAL",
+    "unparsed": "[REDACTED]-file-1.js",
+    "count": 6,
+    "findings": [
+      ["HARDCODED_CREDENTIALS", "app.js", 4, "HIGH", null, null],
+      ["HARDCODED_CREDENTIALS", "app.js", 5, "HIGH", null, null],
+      ["INSECURE_COOKIE_CONFIGURATION", "app.js", 7, "MEDIUM", null, null],
+      ["CODE_EXECUTION", "app.js", 8, "HIGH", "GET /[REDACTED]", "direct"],
+      ["CODE_EXECUTION", "app.js", 9, "HIGH", "GET /[REDACTED]", "direct"],
+      ["CODE_EXECUTION", "app.js", 10, "HIGH", "GET /[REDACTED]", "direct"]
+    ]
+  }
+}

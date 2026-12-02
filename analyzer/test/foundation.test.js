@@ -34,7 +34,7 @@ test('project path validation accepts the bundled smoke-test project', () => {
 
 test('empty program model emits the Phase 1 output shape', () => {
   const output = buildOutput(new ProgramModel({ name: 'test-project', path: '/test-project' }));
-  assert.equal(output.schemaVersion, '1.0');
+  assert.equal(output.schemaVersion, '2.0');
   assert.deepEqual(output.findings, []);
   assert.deepEqual(output.summary, {
     filesAnalyzed: 0,
@@ -42,6 +42,8 @@ test('empty program model emits the Phase 1 output shape', () => {
     functionsFound: 0,
     sourcesFound: 0,
     sinksFound: 0,
+    variablesFound: 0,
+    relationshipsFound: 0,
     findingsFound: 0
   });
 });

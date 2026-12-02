@@ -1,0 +1,290 @@
+{
+  "schemaVersion": "2.0",
+  "project": {
+    "name": "pipeline-vulnerable"
+  },
+  "files": [
+    {
+      "path": "app.js",
+      "language": "JavaScript",
+      "status": "PARSED"
+    }
+  ],
+  "routes": [
+    {
+      "id": "route_001",
+      "method": "GET",
+      "path": "/users",
+      "file": "app.js",
+      "line": 11,
+      "handler": "handler"
+    }
+  ],
+  "functions": [
+    {
+      "id": "func_001",
+      "name": "handler",
+      "file": "app.js",
+      "line": 1
+    }
+  ],
+  "sources": [
+    {
+      "id": "source_001",
+      "type": "HTTP_INPUT",
+      "expression": "req.query.id",
+      "file": "app.js",
+      "line": 2,
+      "functionId": "func_001"
+    },
+    {
+      "id": "source_002",
+      "type": "HTTP_INPUT",
+      "expression": "req.body.command",
+      "file": "app.js",
+      "line": 5,
+      "functionId": "func_001"
+    },
+    {
+      "id": "source_003",
+      "type": "HTTP_INPUT",
+      "expression": "req.params.code",
+      "file": "app.js",
+      "line": 7,
+      "functionId": "func_001"
+    }
+  ],
+  "sinks": [
+    {
+      "id": "sink_001",
+      "type": "DATABASE",
+      "name": "db.query",
+      "file": "app.js",
+      "line": 4,
+      "functionId": "func_001"
+    },
+    {
+      "id": "sink_002",
+      "type": "COMMAND_EXECUTION",
+      "name": "exec",
+      "file": "app.js",
+      "line": 6,
+      "functionId": "func_001"
+    },
+    {
+      "id": "sink_003",
+      "type": "DANGEROUS_CODE_EXECUTION",
+      "name": "eval",
+      "file": "app.js",
+      "line": 8,
+      "functionId": "func_001"
+    }
+  ],
+  "variables": [
+    {
+      "id": "var_001",
+      "name": "id",
+      "file": "app.js",
+      "line": 2
+    },
+    {
+      "id": "var_002",
+      "name": "query",
+      "file": "app.js",
+      "line": 3
+    },
+    {
+      "id": "var_003",
+      "name": "command",
+      "file": "app.js",
+      "line": 5
+    },
+    {
+      "id": "var_004",
+      "name": "code",
+      "file": "app.js",
+      "line": 7
+    }
+  ],
+  "relationships": [
+    {
+      "from": "source_001",
+      "to": "var_001",
+      "type": "ASSIGNMENT"
+    },
+    {
+      "from": "var_001",
+      "to": "var_002",
+      "type": "VARIABLE_TO_VARIABLE"
+    },
+    {
+      "from": "var_002",
+      "to": "sink_001",
+      "type": "DATA_FLOW"
+    },
+    {
+      "from": "source_002",
+      "to": "var_003",
+      "type": "ASSIGNMENT"
+    },
+    {
+      "from": "var_003",
+      "to": "sink_002",
+      "type": "DATA_FLOW"
+    },
+    {
+      "from": "source_003",
+      "to": "var_004",
+      "type": "ASSIGNMENT"
+    },
+    {
+      "from": "var_004",
+      "to": "sink_003",
+      "type": "DATA_FLOW"
+    },
+    {
+      "from": "route_001",
+      "to": "func_001",
+      "type": "ROUTE_TO_FUNCTION"
+    },
+    {
+      "from": "func_001",
+      "to": "source_001",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_001",
+      "to": "source_002",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_001",
+      "to": "source_003",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_001",
+      "to": "sink_001",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_001",
+      "to": "sink_002",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_001",
+      "to": "sink_003",
+      "type": "FUNCTION_TO_SINK"
+    }
+  ],
+  "findings": [
+    {
+      "id": "finding_001",
+      "type": "SQL_INJECTION",
+      "severity": "HIGH",
+      "title": "Potential SQL Injection",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-89"
+      ],
+      "detectionMethod": "TAINT",
+      "file": "app.js",
+      "line": 4,
+      "source": "req.query.id",
+      "sink": "db.query",
+      "route": "GET /users",
+      "routeIds": [
+        "route_001"
+      ],
+      "flow": {
+        "sourceId": "source_001",
+        "sinkId": "sink_001",
+        "nodeIds": [
+          "source_001",
+          "var_001",
+          "var_002",
+          "sink_001"
+        ]
+      },
+      "evidence": "Tainted HTTP input reaches a database query through string concatenation."
+    },
+    {
+      "id": "finding_002",
+      "type": "COMMAND_INJECTION",
+      "severity": "HIGH",
+      "title": "Potential Command Injection",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-78"
+      ],
+      "detectionMethod": "TAINT",
+      "file": "app.js",
+      "line": 6,
+      "source": "req.body.command",
+      "sink": "exec",
+      "route": "GET /users",
+      "routeIds": [
+        "route_001"
+      ],
+      "flow": {
+        "sourceId": "source_002",
+        "sinkId": "sink_002",
+        "nodeIds": [
+          "source_002",
+          "var_003",
+          "sink_002"
+        ]
+      },
+      "evidence": "Tainted HTTP input reaches exec through a tainted command argument."
+    },
+    {
+      "id": "finding_003",
+      "type": "CODE_EXECUTION",
+      "severity": "HIGH",
+      "title": "Potential Dangerous Code Execution",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-95"
+      ],
+      "detectionMethod": "TAINT",
+      "file": "app.js",
+      "line": 8,
+      "source": "req.params.code",
+      "sink": "eval",
+      "route": "GET /users",
+      "routeIds": [
+        "route_001"
+      ],
+      "flow": {
+        "sourceId": "source_003",
+        "sinkId": "sink_003",
+        "nodeIds": [
+          "source_003",
+          "var_004",
+          "sink_003"
+        ]
+      },
+      "evidence": "Tainted HTTP input reaches eval as executable code."
+    }
+  ],
+  "diagnostics": [],
+  "coverage": {
+    "status": "COMPLETE",
+    "enabledRuleIds": [
+      "SQL_INJECTION",
+      "COMMAND_INJECTION",
+      "CODE_EXECUTION"
+    ]
+  },
+  "summary": {
+    "filesAnalyzed": 1,
+    "routesFound": 1,
+    "functionsFound": 1,
+    "sourcesFound": 3,
+    "sinksFound": 3,
+    "variablesFound": 4,
+    "relationshipsFound": 14,
+    "findingsFound": 3
+  }
+}

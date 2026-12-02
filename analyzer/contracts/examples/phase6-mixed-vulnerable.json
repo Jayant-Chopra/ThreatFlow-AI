@@ -1,0 +1,1249 @@
+{
+  "schemaVersion": "2.0",
+  "project": {
+    "name": "phase6-mixed-vulnerable"
+  },
+  "files": [
+    {
+      "path": "advanced.js",
+      "language": "JavaScript",
+      "status": "PARSED"
+    },
+    {
+      "path": "app.js",
+      "language": "JavaScript",
+      "status": "PARSED"
+    },
+    {
+      "path": "controllers.js",
+      "language": "JavaScript",
+      "status": "PARSED"
+    },
+    {
+      "path": "helper.js",
+      "language": "JavaScript",
+      "status": "PARSED"
+    },
+    {
+      "path": "security.js",
+      "language": "JavaScript",
+      "status": "PARSED"
+    }
+  ],
+  "routes": [
+    {
+      "id": "route_001",
+      "method": "POST",
+      "path": "/advanced",
+      "file": "advanced.js",
+      "line": 8,
+      "handler": null
+    },
+    {
+      "id": "route_002",
+      "method": "POST",
+      "path": "/receive",
+      "file": "advanced.js",
+      "line": 15,
+      "handler": null
+    },
+    {
+      "id": "route_003",
+      "method": "GET",
+      "path": "/search",
+      "file": "app.js",
+      "line": 4,
+      "handler": "search"
+    },
+    {
+      "id": "route_004",
+      "method": "POST",
+      "path": "/display",
+      "file": "app.js",
+      "line": 5,
+      "handler": "display"
+    },
+    {
+      "id": "route_005",
+      "method": "POST",
+      "path": "/login",
+      "file": "security.js",
+      "line": 9,
+      "handler": null
+    }
+  ],
+  "functions": [
+    {
+      "id": "func_001",
+      "name": null,
+      "file": "advanced.js",
+      "line": 8
+    },
+    {
+      "id": "func_002",
+      "name": null,
+      "file": "advanced.js",
+      "line": 15
+    },
+    {
+      "id": "func_003",
+      "name": "search",
+      "file": "controllers.js",
+      "line": 7
+    },
+    {
+      "id": "func_004",
+      "name": "display",
+      "file": "controllers.js",
+      "line": 15
+    },
+    {
+      "id": "func_005",
+      "name": "exports.copy",
+      "file": "helper.js",
+      "line": 1
+    },
+    {
+      "id": "func_006",
+      "name": null,
+      "file": "security.js",
+      "line": 9
+    },
+    {
+      "id": "func_007",
+      "name": null,
+      "file": "security.js",
+      "line": 15
+    }
+  ],
+  "sources": [
+    {
+      "id": "source_001",
+      "type": "HTTP_INPUT",
+      "expression": "request.body.field",
+      "file": "advanced.js",
+      "line": 9,
+      "functionId": "func_001"
+    },
+    {
+      "id": "source_002",
+      "type": "HTTP_INPUT",
+      "expression": "request.body.text",
+      "file": "advanced.js",
+      "line": 10,
+      "functionId": "func_001"
+    },
+    {
+      "id": "source_003",
+      "type": "HTTP_INPUT",
+      "expression": "request.body.record",
+      "file": "advanced.js",
+      "line": 11,
+      "functionId": "func_001"
+    },
+    {
+      "id": "source_004",
+      "type": "HTTP_INPUT",
+      "expression": "request.body.document",
+      "file": "advanced.js",
+      "line": 12,
+      "functionId": "func_001"
+    },
+    {
+      "id": "source_005",
+      "type": "HTTP_INPUT",
+      "expression": "request.query.lookup",
+      "file": "controllers.js",
+      "line": 8,
+      "functionId": "func_003"
+    },
+    {
+      "id": "source_006",
+      "type": "HTTP_INPUT",
+      "expression": "request.query.command",
+      "file": "controllers.js",
+      "line": 11,
+      "functionId": "func_003"
+    },
+    {
+      "id": "source_007",
+      "type": "HTTP_INPUT",
+      "expression": "request.query.file",
+      "file": "controllers.js",
+      "line": 12,
+      "functionId": "func_003"
+    },
+    {
+      "id": "source_008",
+      "type": "HTTP_INPUT",
+      "expression": "request.body.expression",
+      "file": "controllers.js",
+      "line": 16,
+      "functionId": "func_004"
+    },
+    {
+      "id": "source_009",
+      "type": "HTTP_INPUT",
+      "expression": "request.body.destination",
+      "file": "controllers.js",
+      "line": 17,
+      "functionId": "func_004"
+    },
+    {
+      "id": "source_010",
+      "type": "HTTP_INPUT",
+      "expression": "request.body.message",
+      "file": "controllers.js",
+      "line": 18,
+      "functionId": "func_004"
+    },
+    {
+      "id": "source_011",
+      "type": "HTTP_INPUT",
+      "expression": "request.body.filter",
+      "file": "controllers.js",
+      "line": 19,
+      "functionId": "func_004"
+    },
+    {
+      "id": "source_012",
+      "type": "HTTP_INPUT",
+      "expression": "incoming.query.session",
+      "file": "security.js",
+      "line": 11,
+      "functionId": "func_006"
+    },
+    {
+      "id": "source_013",
+      "type": "HTTP_INPUT",
+      "expression": "incoming.headers.authorization",
+      "file": "security.js",
+      "line": 12,
+      "functionId": "func_006"
+    }
+  ],
+  "sinks": [
+    {
+      "id": "sink_001",
+      "type": "PROTOTYPE_WRITE",
+      "name": "computed property assignment",
+      "file": "advanced.js",
+      "line": 9,
+      "functionId": "func_001"
+    },
+    {
+      "id": "sink_002",
+      "type": "REGEX_EVALUATION",
+      "name": "RegExp.test",
+      "file": "advanced.js",
+      "line": 10,
+      "functionId": "func_001"
+    },
+    {
+      "id": "sink_003",
+      "type": "DOCUMENT_DATABASE",
+      "name": "Model.create",
+      "file": "advanced.js",
+      "line": 11,
+      "functionId": "func_001"
+    },
+    {
+      "id": "sink_004",
+      "type": "DESERIALIZATION",
+      "name": "yaml.load",
+      "file": "advanced.js",
+      "line": 12,
+      "functionId": "func_001"
+    },
+    {
+      "id": "sink_005",
+      "type": "DATABASE",
+      "name": "database.query",
+      "file": "controllers.js",
+      "line": 9,
+      "functionId": "func_003"
+    },
+    {
+      "id": "sink_006",
+      "type": "HTTP_REQUEST",
+      "name": "fetch",
+      "file": "controllers.js",
+      "line": 10,
+      "functionId": "func_003"
+    },
+    {
+      "id": "sink_007",
+      "type": "COMMAND_EXECUTION",
+      "name": "exec",
+      "file": "controllers.js",
+      "line": 11,
+      "functionId": "func_003"
+    },
+    {
+      "id": "sink_008",
+      "type": "FILESYSTEM",
+      "name": "readFile",
+      "file": "controllers.js",
+      "line": 12,
+      "functionId": "func_003"
+    },
+    {
+      "id": "sink_009",
+      "type": "DANGEROUS_CODE_EXECUTION",
+      "name": "eval",
+      "file": "controllers.js",
+      "line": 16,
+      "functionId": "func_004"
+    },
+    {
+      "id": "sink_010",
+      "type": "HTTP_REDIRECT",
+      "name": "response.redirect",
+      "file": "controllers.js",
+      "line": 17,
+      "functionId": "func_004"
+    },
+    {
+      "id": "sink_011",
+      "type": "HTML_RESPONSE",
+      "name": "send",
+      "file": "controllers.js",
+      "line": 18,
+      "functionId": "func_004"
+    },
+    {
+      "id": "sink_012",
+      "type": "DOCUMENT_DATABASE",
+      "name": "records.findOne",
+      "file": "controllers.js",
+      "line": 19,
+      "functionId": "func_004"
+    },
+    {
+      "id": "sink_013",
+      "type": "HTTP_REQUEST",
+      "name": "request",
+      "file": "security.js",
+      "line": 8,
+      "functionId": null
+    }
+  ],
+  "variables": [
+    {
+      "id": "var_001",
+      "name": "express",
+      "file": "advanced.js",
+      "line": 1
+    },
+    {
+      "id": "var_002",
+      "name": "multer",
+      "file": "advanced.js",
+      "line": 2
+    },
+    {
+      "id": "var_003",
+      "name": "yaml",
+      "file": "advanced.js",
+      "line": 3
+    },
+    {
+      "id": "var_004",
+      "name": "all",
+      "file": "advanced.js",
+      "line": 4
+    },
+    {
+      "id": "var_005",
+      "name": "Model",
+      "file": "advanced.js",
+      "line": 5
+    },
+    {
+      "id": "var_006",
+      "name": "app",
+      "file": "advanced.js",
+      "line": 7
+    },
+    {
+      "id": "var_007",
+      "name": "express",
+      "file": "app.js",
+      "line": 1
+    },
+    {
+      "id": "var_008",
+      "name": "search",
+      "file": "app.js",
+      "line": 2
+    },
+    {
+      "id": "var_009",
+      "name": "display",
+      "file": "app.js",
+      "line": 2
+    },
+    {
+      "id": "var_010",
+      "name": "app",
+      "file": "app.js",
+      "line": 3
+    },
+    {
+      "id": "var_011",
+      "name": "database",
+      "file": "controllers.js",
+      "line": 1
+    },
+    {
+      "id": "var_012",
+      "name": "exec",
+      "file": "controllers.js",
+      "line": 2
+    },
+    {
+      "id": "var_013",
+      "name": "readFile",
+      "file": "controllers.js",
+      "line": 3
+    },
+    {
+      "id": "var_014",
+      "name": "records",
+      "file": "controllers.js",
+      "line": 4
+    },
+    {
+      "id": "var_015",
+      "name": "copy",
+      "file": "controllers.js",
+      "line": 5
+    },
+    {
+      "id": "var_016",
+      "name": "lookup",
+      "file": "controllers.js",
+      "line": 8
+    },
+    {
+      "id": "var_017",
+      "name": "express",
+      "file": "security.js",
+      "line": 1
+    },
+    {
+      "id": "var_018",
+      "name": "jwt",
+      "file": "security.js",
+      "line": 2
+    },
+    {
+      "id": "var_019",
+      "name": "createHash",
+      "file": "security.js",
+      "line": 3
+    },
+    {
+      "id": "var_020",
+      "name": "request",
+      "file": "security.js",
+      "line": 4
+    },
+    {
+      "id": "var_021",
+      "name": "app",
+      "file": "security.js",
+      "line": 6
+    },
+    {
+      "id": "var_022",
+      "name": "password",
+      "file": "security.js",
+      "line": 7
+    },
+    {
+      "id": "var_023",
+      "name": "value",
+      "file": "helper.js",
+      "line": 1
+    },
+    {
+      "id": "var_024",
+      "name": "value",
+      "file": "helper.js",
+      "line": 1
+    },
+    {
+      "id": "var_025",
+      "name": "value",
+      "file": "helper.js",
+      "line": 1
+    }
+  ],
+  "relationships": [
+    {
+      "from": "source_001",
+      "to": "sink_001",
+      "type": "DATA_FLOW"
+    },
+    {
+      "from": "source_002",
+      "to": "sink_002",
+      "type": "DATA_FLOW"
+    },
+    {
+      "from": "source_003",
+      "to": "sink_003",
+      "type": "DATA_FLOW"
+    },
+    {
+      "from": "source_004",
+      "to": "sink_004",
+      "type": "DATA_FLOW"
+    },
+    {
+      "from": "source_005",
+      "to": "var_016",
+      "type": "ASSIGNMENT"
+    },
+    {
+      "from": "var_016",
+      "to": "sink_005",
+      "type": "DATA_FLOW"
+    },
+    {
+      "from": "var_016",
+      "to": "var_023",
+      "type": "VARIABLE_TO_VARIABLE"
+    },
+    {
+      "from": "var_023",
+      "to": "sink_006",
+      "type": "DATA_FLOW"
+    },
+    {
+      "from": "source_006",
+      "to": "sink_007",
+      "type": "DATA_FLOW"
+    },
+    {
+      "from": "source_007",
+      "to": "var_024",
+      "type": "ASSIGNMENT"
+    },
+    {
+      "from": "var_024",
+      "to": "sink_008",
+      "type": "DATA_FLOW"
+    },
+    {
+      "from": "source_008",
+      "to": "sink_009",
+      "type": "DATA_FLOW"
+    },
+    {
+      "from": "source_009",
+      "to": "sink_010",
+      "type": "DATA_FLOW"
+    },
+    {
+      "from": "source_010",
+      "to": "var_025",
+      "type": "ASSIGNMENT"
+    },
+    {
+      "from": "var_025",
+      "to": "sink_011",
+      "type": "DATA_FLOW"
+    },
+    {
+      "from": "source_011",
+      "to": "sink_012",
+      "type": "DATA_FLOW"
+    },
+    {
+      "from": "route_001",
+      "to": "func_001",
+      "type": "ROUTE_TO_FUNCTION"
+    },
+    {
+      "from": "route_002",
+      "to": "func_002",
+      "type": "ROUTE_TO_FUNCTION"
+    },
+    {
+      "from": "route_003",
+      "to": "func_003",
+      "type": "ROUTE_TO_FUNCTION"
+    },
+    {
+      "from": "route_004",
+      "to": "func_004",
+      "type": "ROUTE_TO_FUNCTION"
+    },
+    {
+      "from": "route_005",
+      "to": "func_006",
+      "type": "ROUTE_TO_FUNCTION"
+    },
+    {
+      "from": "func_001",
+      "to": "source_001",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_001",
+      "to": "source_002",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_001",
+      "to": "source_003",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_001",
+      "to": "source_004",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_003",
+      "to": "source_005",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_003",
+      "to": "source_006",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_003",
+      "to": "source_007",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_004",
+      "to": "source_008",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_004",
+      "to": "source_009",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_004",
+      "to": "source_010",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_004",
+      "to": "source_011",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_006",
+      "to": "source_012",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_006",
+      "to": "source_013",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_001",
+      "to": "sink_001",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_001",
+      "to": "sink_002",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_001",
+      "to": "sink_003",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_001",
+      "to": "sink_004",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_003",
+      "to": "sink_005",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_003",
+      "to": "sink_006",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_003",
+      "to": "sink_007",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_003",
+      "to": "sink_008",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_004",
+      "to": "sink_009",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_004",
+      "to": "sink_010",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_004",
+      "to": "sink_011",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_004",
+      "to": "sink_012",
+      "type": "FUNCTION_TO_SINK"
+    }
+  ],
+  "findings": [
+    {
+      "id": "finding_001",
+      "type": "SQL_INJECTION",
+      "severity": "HIGH",
+      "title": "Potential SQL Injection",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-89"
+      ],
+      "detectionMethod": "TAINT",
+      "file": "controllers.js",
+      "line": 9,
+      "source": "request.query.lookup",
+      "sink": "database.query",
+      "route": "GET /search",
+      "routeIds": [
+        "route_003"
+      ],
+      "flow": {
+        "sourceId": "source_005",
+        "sinkId": "sink_005",
+        "nodeIds": [
+          "source_005",
+          "var_016",
+          "sink_005"
+        ]
+      },
+      "evidence": "Tainted HTTP input reaches a database query through string concatenation."
+    },
+    {
+      "id": "finding_002",
+      "type": "COMMAND_INJECTION",
+      "severity": "HIGH",
+      "title": "Potential Command Injection",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-78"
+      ],
+      "detectionMethod": "TAINT",
+      "file": "controllers.js",
+      "line": 11,
+      "source": "request.query.command",
+      "sink": "exec",
+      "route": "GET /search",
+      "routeIds": [
+        "route_003"
+      ],
+      "flow": {
+        "sourceId": "source_006",
+        "sinkId": "sink_007",
+        "nodeIds": [
+          "source_006",
+          "sink_007"
+        ]
+      },
+      "evidence": "Tainted HTTP input reaches exec through a tainted command argument."
+    },
+    {
+      "id": "finding_003",
+      "type": "CODE_EXECUTION",
+      "severity": "HIGH",
+      "title": "Potential Dangerous Code Execution",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-95"
+      ],
+      "detectionMethod": "TAINT",
+      "file": "controllers.js",
+      "line": 16,
+      "source": "request.body.expression",
+      "sink": "eval",
+      "route": "POST /display",
+      "routeIds": [
+        "route_004"
+      ],
+      "flow": {
+        "sourceId": "source_008",
+        "sinkId": "sink_009",
+        "nodeIds": [
+          "source_008",
+          "sink_009"
+        ]
+      },
+      "evidence": "Tainted HTTP input reaches eval as executable code."
+    },
+    {
+      "id": "finding_004",
+      "type": "OPEN_REDIRECT",
+      "severity": "MEDIUM",
+      "title": "Potential Open Redirect",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-601"
+      ],
+      "detectionMethod": "TAINT",
+      "file": "controllers.js",
+      "line": 17,
+      "source": "request.body.destination",
+      "sink": "response.redirect",
+      "route": "POST /display",
+      "routeIds": [
+        "route_004"
+      ],
+      "flow": {
+        "sourceId": "source_009",
+        "sinkId": "sink_010",
+        "nodeIds": [
+          "source_009",
+          "sink_010"
+        ]
+      },
+      "evidence": "Tainted HTTP input reaches an Express redirect destination without a verified relative destination guard."
+    },
+    {
+      "id": "finding_005",
+      "type": "PATH_TRAVERSAL",
+      "severity": "HIGH",
+      "title": "Potential Path Traversal",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-22"
+      ],
+      "detectionMethod": "TAINT",
+      "file": "controllers.js",
+      "line": 12,
+      "source": "request.query.file",
+      "sink": "readFile",
+      "route": "GET /search",
+      "routeIds": [
+        "route_003"
+      ],
+      "flow": {
+        "sourceId": "source_007",
+        "sinkId": "sink_008",
+        "nodeIds": [
+          "source_007",
+          "var_024",
+          "sink_008"
+        ]
+      },
+      "evidence": "Tainted HTTP input reaches a filesystem path without a verified lexical containment guard."
+    },
+    {
+      "id": "finding_006",
+      "type": "SSRF",
+      "severity": "HIGH",
+      "title": "Potential Server-Side Request Forgery",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-918"
+      ],
+      "detectionMethod": "TAINT",
+      "file": "controllers.js",
+      "line": 10,
+      "source": "request.query.lookup",
+      "sink": "fetch",
+      "route": "GET /search",
+      "routeIds": [
+        "route_003"
+      ],
+      "flow": {
+        "sourceId": "source_005",
+        "sinkId": "sink_006",
+        "nodeIds": [
+          "source_005",
+          "var_016",
+          "var_023",
+          "sink_006"
+        ]
+      },
+      "evidence": "Tainted HTTP input reaches an outbound request destination."
+    },
+    {
+      "id": "finding_007",
+      "type": "XSS",
+      "severity": "MEDIUM",
+      "title": "Potential Reflected Cross-Site Scripting",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-79"
+      ],
+      "detectionMethod": "TAINT",
+      "file": "controllers.js",
+      "line": 18,
+      "source": "request.body.message",
+      "sink": "send",
+      "route": "POST /display",
+      "routeIds": [
+        "route_004"
+      ],
+      "flow": {
+        "sourceId": "source_010",
+        "sinkId": "sink_011",
+        "nodeIds": [
+          "source_010",
+          "var_025",
+          "sink_011"
+        ]
+      },
+      "evidence": "Tainted HTTP input reaches an explicit Express HTML response without verified encoding for the output context."
+    },
+    {
+      "id": "finding_008",
+      "type": "NOSQL_INJECTION",
+      "severity": "HIGH",
+      "title": "Potential NoSQL Injection",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-943"
+      ],
+      "detectionMethod": "TAINT",
+      "file": "controllers.js",
+      "line": 19,
+      "source": "request.body.filter",
+      "sink": "records.findOne",
+      "route": "POST /display",
+      "routeIds": [
+        "route_004"
+      ],
+      "flow": {
+        "sourceId": "source_011",
+        "sinkId": "sink_012",
+        "nodeIds": [
+          "source_011",
+          "sink_012"
+        ]
+      },
+      "evidence": "Tainted HTTP input reaches a document database filter without verified scalar handling in a fixed value position."
+    },
+    {
+      "id": "finding_009",
+      "type": "HARDCODED_CREDENTIALS",
+      "severity": "HIGH",
+      "title": "Potential Hardcoded Credential",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-798"
+      ],
+      "detectionMethod": "PATTERN",
+      "file": "security.js",
+      "line": 7,
+      "source": null,
+      "sink": null,
+      "route": null,
+      "routeIds": [],
+      "flow": null,
+      "evidence": "A credential literal is present in the value assigned to password. Value: [REDACTED]."
+    },
+    {
+      "id": "finding_010",
+      "type": "WEAK_CRYPTOGRAPHY",
+      "severity": "MEDIUM",
+      "title": "Potential Weak Cryptographic Algorithm",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-327"
+      ],
+      "detectionMethod": "PATTERN",
+      "file": "security.js",
+      "line": 10,
+      "source": null,
+      "sink": null,
+      "route": null,
+      "routeIds": [],
+      "flow": null,
+      "evidence": "Verified Node crypto.createHash selects md5 in a supported security context."
+    },
+    {
+      "id": "finding_011",
+      "type": "INSECURE_COOKIE_CONFIGURATION",
+      "severity": "MEDIUM",
+      "title": "Potential Insecure Cookie Configuration",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-614",
+        "CWE-1004"
+      ],
+      "detectionMethod": "CONFIGURATION",
+      "file": "security.js",
+      "line": 11,
+      "source": null,
+      "sink": null,
+      "route": null,
+      "routeIds": [],
+      "flow": null,
+      "evidence": "Express response.cookie configures a security-sensitive cookie: Secure is explicitly disabled; HttpOnly is explicitly disabled."
+    },
+    {
+      "id": "finding_012",
+      "type": "INSECURE_JWT_VERIFICATION",
+      "severity": "HIGH",
+      "title": "Potential Insecure JWT Verification",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-347"
+      ],
+      "detectionMethod": "PATTERN",
+      "file": "security.js",
+      "line": 12,
+      "source": null,
+      "sink": null,
+      "route": null,
+      "routeIds": [],
+      "flow": null,
+      "evidence": "Claims from jsonwebtoken.decode populate a verified Express request identity field without using verified claims."
+    },
+    {
+      "id": "finding_013",
+      "type": "ERROR_INFORMATION_EXPOSURE",
+      "severity": "MEDIUM",
+      "title": "Potential Information Exposure Through Errors",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-209"
+      ],
+      "detectionMethod": "PATTERN",
+      "file": "security.js",
+      "line": 16,
+      "source": null,
+      "sink": null,
+      "route": null,
+      "routeIds": [],
+      "flow": null,
+      "evidence": "Verified Express response.json includes internal error fields (message). Error values are omitted."
+    },
+    {
+      "id": "finding_014",
+      "type": "INSECURE_RANDOMNESS",
+      "severity": "MEDIUM",
+      "title": "Potential Insecure Randomness",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-338"
+      ],
+      "detectionMethod": "PATTERN",
+      "file": "security.js",
+      "line": 13,
+      "source": null,
+      "sink": null,
+      "route": null,
+      "routeIds": [],
+      "flow": null,
+      "evidence": "A value derived from global Math.random reaches a token or verification field in a recognized Express authentication endpoint. Generated values are omitted."
+    },
+    {
+      "id": "finding_015",
+      "type": "DISABLED_TLS_VERIFICATION",
+      "severity": "HIGH",
+      "title": "Potential Disabled TLS Certificate Verification",
+      "confidence": "HIGH",
+      "cweIds": [
+        "CWE-295"
+      ],
+      "detectionMethod": "CONFIGURATION",
+      "file": "security.js",
+      "line": 8,
+      "source": null,
+      "sink": null,
+      "route": null,
+      "routeIds": [],
+      "flow": null,
+      "evidence": "Verified Node HTTPS client options disable certificate verification."
+    },
+    {
+      "id": "finding_016",
+      "type": "PROTOTYPE_POLLUTION",
+      "severity": "HIGH",
+      "title": "Potential Prototype Pollution",
+      "confidence": "HIGH",
+      "cweIds": [
+        "CWE-1321"
+      ],
+      "detectionMethod": "ADVANCED",
+      "file": "advanced.js",
+      "line": 9,
+      "source": "request.body.field",
+      "sink": "computed property assignment",
+      "route": "POST /advanced",
+      "routeIds": [
+        "route_001"
+      ],
+      "flow": {
+        "sourceId": "source_001",
+        "sinkId": "sink_001",
+        "nodeIds": [
+          "source_001",
+          "sink_001"
+        ]
+      },
+      "evidence": "An untrusted property key reaches a write to the shared Object prototype."
+    },
+    {
+      "id": "finding_017",
+      "type": "REDOS",
+      "severity": "MEDIUM",
+      "title": "Potential Regular Expression Denial of Service",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-1333"
+      ],
+      "detectionMethod": "ADVANCED",
+      "file": "advanced.js",
+      "line": 10,
+      "source": "request.body.text",
+      "sink": "RegExp.test",
+      "route": "POST /advanced",
+      "routeIds": [
+        "route_001"
+      ],
+      "flow": {
+        "sourceId": "source_002",
+        "sinkId": "sink_002",
+        "nodeIds": [
+          "source_002",
+          "sink_002"
+        ]
+      },
+      "evidence": "Untrusted input reaches RegExp.test using a pattern at line 10 with overlapping nested repetition."
+    },
+    {
+      "id": "finding_018",
+      "type": "MASS_ASSIGNMENT",
+      "severity": "HIGH",
+      "title": "Potential Mass Assignment",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-915"
+      ],
+      "detectionMethod": "ADVANCED",
+      "file": "advanced.js",
+      "line": 11,
+      "source": "request.body.record",
+      "sink": "Model.create",
+      "route": "POST /advanced",
+      "routeIds": [
+        "route_001"
+      ],
+      "flow": {
+        "sourceId": "source_003",
+        "sinkId": "sink_003",
+        "nodeIds": [
+          "source_003",
+          "sink_003"
+        ]
+      },
+      "evidence": "Express request-body data can select fields in a Mongoose write payload without a modeled fixed-field projection."
+    },
+    {
+      "id": "finding_019",
+      "type": "UNSAFE_DESERIALIZATION",
+      "severity": "HIGH",
+      "title": "Potential Unsafe Deserialization",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-502"
+      ],
+      "detectionMethod": "ADVANCED",
+      "file": "advanced.js",
+      "line": 12,
+      "source": "request.body.document",
+      "sink": "yaml.load",
+      "route": "POST /advanced",
+      "routeIds": [
+        "route_001"
+      ],
+      "flow": {
+        "sourceId": "source_004",
+        "sinkId": "sink_004",
+        "nodeIds": [
+          "source_004",
+          "sink_004"
+        ]
+      },
+      "evidence": "Untrusted input reaches js-yaml.load with an explicitly selected v4-style schema that includes function reconstruction."
+    },
+    {
+      "id": "finding_020",
+      "type": "UNRESTRICTED_FILE_UPLOAD",
+      "severity": "HIGH",
+      "title": "Potential Unrestricted File Upload",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-434"
+      ],
+      "detectionMethod": "ADVANCED",
+      "file": "advanced.js",
+      "line": 15,
+      "source": null,
+      "sink": null,
+      "route": "POST /receive",
+      "routeIds": [
+        "route_002"
+      ],
+      "flow": null,
+      "evidence": "Multer configuration at line 15 uses default acceptance and writes accepted uploads to disk before downstream handlers. Visible size or count limits do not restrict accepted file types."
+    }
+  ],
+  "diagnostics": [],
+  "coverage": {
+    "status": "COMPLETE",
+    "enabledRuleIds": [
+      "SQL_INJECTION",
+      "COMMAND_INJECTION",
+      "CODE_EXECUTION",
+      "OPEN_REDIRECT",
+      "PATH_TRAVERSAL",
+      "SSRF",
+      "XSS",
+      "NOSQL_INJECTION",
+      "HARDCODED_CREDENTIALS",
+      "WEAK_CRYPTOGRAPHY",
+      "INSECURE_COOKIE_CONFIGURATION",
+      "INSECURE_JWT_VERIFICATION",
+      "ERROR_INFORMATION_EXPOSURE",
+      "INSECURE_RANDOMNESS",
+      "DISABLED_TLS_VERIFICATION",
+      "PROTOTYPE_POLLUTION",
+      "REDOS",
+      "MASS_ASSIGNMENT",
+      "UNSAFE_DESERIALIZATION",
+      "UNRESTRICTED_FILE_UPLOAD"
+    ]
+  },
+  "summary": {
+    "filesAnalyzed": 5,
+    "routesFound": 5,
+    "functionsFound": 7,
+    "sourcesFound": 13,
+    "sinksFound": 13,
+    "variablesFound": 25,
+    "relationshipsFound": 46,
+    "findingsFound": 20
+  }
+}

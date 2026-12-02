@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "INVALID_ANALYZER_OUTPUT",
+    "message": "Required contract fields are missing."
+  }
+}

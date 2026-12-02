@@ -1,0 +1,67 @@
+{
+  "id": "scan_002",
+  "status": "COMPLETED",
+  "createdAt": "2026-11-30T06:00:00Z",
+  "completedAt": "2026-11-30T06:00:03Z",
+  "analyzer": {
+    "schemaVersion": "2.0",
+    "project": {
+      "name": "safe-demo"
+    },
+    "files": [
+      {
+        "path": "safe.js",
+        "language": "JavaScript",
+        "status": "PARSED"
+      }
+    ],
+    "routes": [],
+    "functions": [],
+    "sources": [],
+    "sinks": [],
+    "variables": [],
+    "relationships": [],
+    "findings": [],
+    "diagnostics": [],
+    "coverage": {
+      "status": "COMPLETE",
+      "enabledRuleIds": [
+        "SQL_INJECTION",
+        "COMMAND_INJECTION",
+        "CODE_EXECUTION",
+        "DISABLED_TLS_VERIFICATION"
+      ]
+    },
+    "summary": {
+      "filesAnalyzed": 1,
+      "routesFound": 0,
+      "functionsFound": 0,
+      "sourcesFound": 0,
+      "sinksFound": 0,
+      "variablesFound": 0,
+      "relationshipsFound": 0,
+      "findingsFound": 0
+    }
+  },
+  "graph": {
+    "schemaVersion": "2.0",
+    "nodes": [],
+    "edges": [],
+    "attackPaths": [],
+    "standaloneFindingIds": [],
+    "unresolvedFindingIds": [],
+    "riskSummary": {
+      "severityCounts": {
+        "LOW": 0,
+        "MEDIUM": 0,
+        "HIGH": 0,
+        "CRITICAL": 0
+      },
+      "overallSeverity": null,
+      "findingCount": 0,
+      "attackPathCount": 0
+    },
+    "chokepoints": []
+  },
+  "error": null
+}

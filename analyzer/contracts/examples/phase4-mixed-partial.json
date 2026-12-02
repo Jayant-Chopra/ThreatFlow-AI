@@ -1,0 +1,236 @@
+{
+  "schemaVersion": "2.0",
+  "project": {
+    "name": "phase4-mixed-partial"
+  },
+  "files": [
+    {
+      "path": "app.js",
+      "language": "JavaScript",
+      "status": "PARSED"
+    },
+    {
+      "path": "broken.js",
+      "language": "JavaScript",
+      "status": "FAILED"
+    }
+  ],
+  "routes": [
+    {
+      "id": "route_001",
+      "method": "GET",
+      "path": "/lookup",
+      "file": "app.js",
+      "line": 5,
+      "handler": null
+    },
+    {
+      "id": "route_002",
+      "method": "GET",
+      "path": "/continue",
+      "file": "app.js",
+      "line": 8,
+      "handler": null
+    }
+  ],
+  "functions": [
+    {
+      "id": "func_001",
+      "name": null,
+      "file": "app.js",
+      "line": 5
+    },
+    {
+      "id": "func_002",
+      "name": null,
+      "file": "app.js",
+      "line": 8
+    }
+  ],
+  "sources": [
+    {
+      "id": "source_001",
+      "type": "HTTP_INPUT",
+      "expression": "request.query.file",
+      "file": "app.js",
+      "line": 6,
+      "functionId": "func_001"
+    },
+    {
+      "id": "source_002",
+      "type": "HTTP_INPUT",
+      "expression": "request.query.destination",
+      "file": "app.js",
+      "line": 9,
+      "functionId": "func_002"
+    }
+  ],
+  "sinks": [
+    {
+      "id": "sink_001",
+      "type": "FILESYSTEM",
+      "name": "readFile",
+      "file": "app.js",
+      "line": 6,
+      "functionId": "func_001"
+    },
+    {
+      "id": "sink_002",
+      "type": "HTTP_REDIRECT",
+      "name": "response.redirect",
+      "file": "app.js",
+      "line": 9,
+      "functionId": "func_002"
+    }
+  ],
+  "variables": [
+    {
+      "id": "var_001",
+      "name": "express",
+      "file": "app.js",
+      "line": 1
+    },
+    {
+      "id": "var_002",
+      "name": "readFile",
+      "file": "app.js",
+      "line": 2
+    },
+    {
+      "id": "var_003",
+      "name": "app",
+      "file": "app.js",
+      "line": 4
+    }
+  ],
+  "relationships": [
+    {
+      "from": "source_001",
+      "to": "sink_001",
+      "type": "DATA_FLOW"
+    },
+    {
+      "from": "source_002",
+      "to": "sink_002",
+      "type": "DATA_FLOW"
+    },
+    {
+      "from": "route_001",
+      "to": "func_001",
+      "type": "ROUTE_TO_FUNCTION"
+    },
+    {
+      "from": "route_002",
+      "to": "func_002",
+      "type": "ROUTE_TO_FUNCTION"
+    },
+    {
+      "from": "func_001",
+      "to": "source_001",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_002",
+      "to": "source_002",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_001",
+      "to": "sink_001",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_002",
+      "to": "sink_002",
+      "type": "FUNCTION_TO_SINK"
+    }
+  ],
+  "findings": [
+    {
+      "id": "finding_001",
+      "type": "OPEN_REDIRECT",
+      "severity": "MEDIUM",
+      "title": "Potential Open Redirect",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-601"
+      ],
+      "detectionMethod": "TAINT",
+      "file": "app.js",
+      "line": 9,
+      "source": "request.query.destination",
+      "sink": "response.redirect",
+      "route": "GET /continue",
+      "routeIds": [
+        "route_002"
+      ],
+      "flow": {
+        "sourceId": "source_002",
+        "sinkId": "sink_002",
+        "nodeIds": [
+          "source_002",
+          "sink_002"
+        ]
+      },
+      "evidence": "Tainted HTTP input reaches an Express redirect destination without a verified relative destination guard."
+    },
+    {
+      "id": "finding_002",
+      "type": "PATH_TRAVERSAL",
+      "severity": "HIGH",
+      "title": "Potential Path Traversal",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-22"
+      ],
+      "detectionMethod": "TAINT",
+      "file": "app.js",
+      "line": 6,
+      "source": "request.query.file",
+      "sink": "readFile",
+      "route": "GET /lookup",
+      "routeIds": [
+        "route_001"
+      ],
+      "flow": {
+        "sourceId": "source_001",
+        "sinkId": "sink_001",
+        "nodeIds": [
+          "source_001",
+          "sink_001"
+        ]
+      },
+      "evidence": "Tainted HTTP input reaches a filesystem path without a verified lexical containment guard."
+    }
+  ],
+  "diagnostics": [
+    {
+      "file": "broken.js",
+      "code": "PARSE_ERROR",
+      "message": "JavaScript parsing failed at line 1, column 20."
+    }
+  ],
+  "coverage": {
+    "status": "PARTIAL",
+    "enabledRuleIds": [
+      "SQL_INJECTION",
+      "COMMAND_INJECTION",
+      "CODE_EXECUTION",
+      "OPEN_REDIRECT",
+      "PATH_TRAVERSAL",
+      "SSRF",
+      "XSS",
+      "NOSQL_INJECTION"
+    ]
+  },
+  "summary": {
+    "filesAnalyzed": 1,
+    "routesFound": 2,
+    "functionsFound": 2,
+    "sourcesFound": 2,
+    "sinksFound": 2,
+    "variablesFound": 3,
+    "relationshipsFound": 8,
+    "findingsFound": 2
+  }
+}

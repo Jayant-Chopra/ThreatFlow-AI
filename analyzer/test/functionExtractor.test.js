@@ -65,7 +65,7 @@ test('does not crash on complex syntax and does not invent anonymous names', () 
 test('does not treat route, database, or command calls as function definitions', () => {
   const parsedFile = parseSource(
     'calls.js',
-    "const handler = () => {}; app.get('/users', handler); app.post('/users', handler); db.query('SELECT 1'); exec('whoami');"
+    "const { exec } = require('node:child_process'); const handler = () => {}; app.get('/users', handler); app.post('/users', handler); db.query('SELECT 1'); exec('whoami');"
   );
   const functions = extractFunctions(parsedFile);
 

@@ -1,0 +1,35 @@
+{
+  "phase4-mixed-vulnerable": {
+    "coverage": "COMPLETE",
+    "count": 8,
+    "findings": [
+      ["SQL_INJECTION", "request.query.lookup", "controllers.js", "controllers.js", 9, "GET /search", "local"],
+      ["SSRF", "request.query.lookup", "controllers.js", "controllers.js", 10, "GET /search", "helper.js"],
+      ["COMMAND_INJECTION", "request.query.command", "controllers.js", "controllers.js", 11, "GET /search", "direct"],
+      ["PATH_TRAVERSAL", "request.query.file", "controllers.js", "controllers.js", 12, "GET /search", "helper.js"],
+      ["CODE_EXECUTION", "request.body.expression", "controllers.js", "controllers.js", 16, "POST /display", "direct"],
+      ["OPEN_REDIRECT", "request.body.destination", "controllers.js", "controllers.js", 17, "POST /display", "direct"],
+      ["XSS", "request.body.message", "controllers.js", "controllers.js", 18, "POST /display", "helper.js"],
+      ["NOSQL_INJECTION", "request.body.filter", "controllers.js", "controllers.js", 19, "POST /display", "direct"]
+    ]
+  },
+  "phase4-mixed-safe": { "coverage": "COMPLETE", "count": 0, "findings": [] },
+  "phase4-mixed-partial": {
+    "coverage": "PARTIAL",
+    "unparsed": "broken.js",
+    "count": 2,
+    "findings": [
+      ["PATH_TRAVERSAL", "request.query.file", "app.js", "app.js", 6, "GET /lookup", "direct"],
+      ["OPEN_REDIRECT", "request.query.destination", "app.js", "app.js", 9, "GET /continue", "direct"]
+    ]
+  },
+  "phase4-cross-rule": {
+    "coverage": "COMPLETE",
+    "count": 3,
+    "findings": [
+      ["CODE_EXECUTION", "request.query.label", "app.js", "app.js", 10, "GET /combine", "local"],
+      ["COMMAND_INJECTION", "request.query.command", "app.js", "app.js", 10, "GET /combine", "direct"],
+      ["OPEN_REDIRECT", "request.query.label", "app.js", "app.js", 13, "GET /combine", "local"]
+    ]
+  }
+}

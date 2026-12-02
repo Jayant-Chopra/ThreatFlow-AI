@@ -1,0 +1,342 @@
+{
+  "schemaVersion": "2.0",
+  "project": {
+    "name": "phase4-cross-rule"
+  },
+  "files": [
+    {
+      "path": "app.js",
+      "language": "JavaScript",
+      "status": "PARSED"
+    }
+  ],
+  "routes": [
+    {
+      "id": "route_001",
+      "method": "GET",
+      "path": "/combine",
+      "file": "app.js",
+      "line": 6,
+      "handler": null
+    }
+  ],
+  "functions": [
+    {
+      "id": "func_001",
+      "name": null,
+      "file": "app.js",
+      "line": 6
+    }
+  ],
+  "sources": [
+    {
+      "id": "source_001",
+      "type": "HTTP_INPUT",
+      "expression": "request.query.label",
+      "file": "app.js",
+      "line": 7,
+      "functionId": "func_001"
+    },
+    {
+      "id": "source_002",
+      "type": "HTTP_INPUT",
+      "expression": "request.query.command",
+      "file": "app.js",
+      "line": 10,
+      "functionId": "func_001"
+    },
+    {
+      "id": "source_003",
+      "type": "HTTP_INPUT",
+      "expression": "request.query.choice",
+      "file": "app.js",
+      "line": 13,
+      "functionId": "func_001"
+    }
+  ],
+  "sinks": [
+    {
+      "id": "sink_001",
+      "type": "HTML_RESPONSE",
+      "name": "send",
+      "file": "app.js",
+      "line": 9,
+      "functionId": "func_001"
+    },
+    {
+      "id": "sink_002",
+      "type": "DANGEROUS_CODE_EXECUTION",
+      "name": "eval",
+      "file": "app.js",
+      "line": 10,
+      "functionId": "func_001"
+    },
+    {
+      "id": "sink_003",
+      "type": "COMMAND_EXECUTION",
+      "name": "exec",
+      "file": "app.js",
+      "line": 10,
+      "functionId": "func_001"
+    },
+    {
+      "id": "sink_004",
+      "type": "HTTP_REDIRECT",
+      "name": "response.redirect",
+      "file": "app.js",
+      "line": 13,
+      "functionId": "func_001"
+    }
+  ],
+  "variables": [
+    {
+      "id": "var_001",
+      "name": "express",
+      "file": "app.js",
+      "line": 1
+    },
+    {
+      "id": "var_002",
+      "name": "escapeHtml",
+      "file": "app.js",
+      "line": 2
+    },
+    {
+      "id": "var_003",
+      "name": "exec",
+      "file": "app.js",
+      "line": 3
+    },
+    {
+      "id": "var_004",
+      "name": "app",
+      "file": "app.js",
+      "line": 5
+    },
+    {
+      "id": "var_005",
+      "name": "input",
+      "file": "app.js",
+      "line": 7
+    },
+    {
+      "id": "var_006",
+      "name": "encoded",
+      "file": "app.js",
+      "line": 8
+    },
+    {
+      "id": "var_007",
+      "name": "first",
+      "file": "app.js",
+      "line": 11
+    },
+    {
+      "id": "var_008",
+      "name": "second",
+      "file": "app.js",
+      "line": 12
+    }
+  ],
+  "relationships": [
+    {
+      "from": "source_001",
+      "to": "var_005",
+      "type": "ASSIGNMENT"
+    },
+    {
+      "from": "var_005",
+      "to": "var_006",
+      "type": "VARIABLE_TO_VARIABLE"
+    },
+    {
+      "from": "var_006",
+      "to": "sink_001",
+      "type": "DATA_FLOW"
+    },
+    {
+      "from": "var_006",
+      "to": "sink_002",
+      "type": "DATA_FLOW"
+    },
+    {
+      "from": "source_002",
+      "to": "sink_003",
+      "type": "DATA_FLOW"
+    },
+    {
+      "from": "var_005",
+      "to": "var_007",
+      "type": "VARIABLE_TO_VARIABLE"
+    },
+    {
+      "from": "var_005",
+      "to": "var_008",
+      "type": "VARIABLE_TO_VARIABLE"
+    },
+    {
+      "from": "var_007",
+      "to": "sink_004",
+      "type": "DATA_FLOW"
+    },
+    {
+      "from": "var_008",
+      "to": "sink_004",
+      "type": "DATA_FLOW"
+    },
+    {
+      "from": "route_001",
+      "to": "func_001",
+      "type": "ROUTE_TO_FUNCTION"
+    },
+    {
+      "from": "func_001",
+      "to": "source_001",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_001",
+      "to": "source_002",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_001",
+      "to": "source_003",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_001",
+      "to": "sink_001",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_001",
+      "to": "sink_002",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_001",
+      "to": "sink_003",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_001",
+      "to": "sink_004",
+      "type": "FUNCTION_TO_SINK"
+    }
+  ],
+  "findings": [
+    {
+      "id": "finding_001",
+      "type": "COMMAND_INJECTION",
+      "severity": "HIGH",
+      "title": "Potential Command Injection",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-78"
+      ],
+      "detectionMethod": "TAINT",
+      "file": "app.js",
+      "line": 10,
+      "source": "request.query.command",
+      "sink": "exec",
+      "route": "GET /combine",
+      "routeIds": [
+        "route_001"
+      ],
+      "flow": {
+        "sourceId": "source_002",
+        "sinkId": "sink_003",
+        "nodeIds": [
+          "source_002",
+          "sink_003"
+        ]
+      },
+      "evidence": "Tainted HTTP input reaches exec through a tainted command argument."
+    },
+    {
+      "id": "finding_002",
+      "type": "CODE_EXECUTION",
+      "severity": "HIGH",
+      "title": "Potential Dangerous Code Execution",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-95"
+      ],
+      "detectionMethod": "TAINT",
+      "file": "app.js",
+      "line": 10,
+      "source": "request.query.label",
+      "sink": "eval",
+      "route": "GET /combine",
+      "routeIds": [
+        "route_001"
+      ],
+      "flow": {
+        "sourceId": "source_001",
+        "sinkId": "sink_002",
+        "nodeIds": [
+          "source_001",
+          "var_005",
+          "var_006",
+          "sink_002"
+        ]
+      },
+      "evidence": "Tainted HTTP input reaches eval as executable code."
+    },
+    {
+      "id": "finding_003",
+      "type": "OPEN_REDIRECT",
+      "severity": "MEDIUM",
+      "title": "Potential Open Redirect",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-601"
+      ],
+      "detectionMethod": "TAINT",
+      "file": "app.js",
+      "line": 13,
+      "source": "request.query.label",
+      "sink": "response.redirect",
+      "route": "GET /combine",
+      "routeIds": [
+        "route_001"
+      ],
+      "flow": {
+        "sourceId": "source_001",
+        "sinkId": "sink_004",
+        "nodeIds": [
+          "source_001",
+          "var_005",
+          "var_007",
+          "sink_004"
+        ]
+      },
+      "evidence": "Tainted HTTP input reaches an Express redirect destination without a verified relative destination guard."
+    }
+  ],
+  "diagnostics": [],
+  "coverage": {
+    "status": "COMPLETE",
+    "enabledRuleIds": [
+      "SQL_INJECTION",
+      "COMMAND_INJECTION",
+      "CODE_EXECUTION",
+      "OPEN_REDIRECT",
+      "PATH_TRAVERSAL",
+      "SSRF",
+      "XSS",
+      "NOSQL_INJECTION"
+    ]
+  },
+  "summary": {
+    "filesAnalyzed": 1,
+    "routesFound": 1,
+    "functionsFound": 1,
+    "sourcesFound": 3,
+    "sinksFound": 4,
+    "variablesFound": 8,
+    "relationshipsFound": 17,
+    "findingsFound": 3
+  }
+}

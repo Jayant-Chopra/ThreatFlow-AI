@@ -1,0 +1,293 @@
+{
+  "status": "ready",
+  "purpose": "attack-path",
+  "coverage": {
+    "status": "COMPLETE",
+    "enabledRuleIds": [
+      "SQL_INJECTION",
+      "COMMAND_INJECTION",
+      "CODE_EXECUTION",
+      "OPEN_REDIRECT",
+      "PATH_TRAVERSAL",
+      "SSRF",
+      "XSS",
+      "NOSQL_INJECTION",
+      "HARDCODED_CREDENTIALS",
+      "WEAK_CRYPTOGRAPHY",
+      "INSECURE_COOKIE_CONFIGURATION",
+      "INSECURE_JWT_VERIFICATION",
+      "ERROR_INFORMATION_EXPOSURE",
+      "INSECURE_RANDOMNESS",
+      "DISABLED_TLS_VERIFICATION",
+      "PROTOTYPE_POLLUTION",
+      "REDOS",
+      "MASS_ASSIGNMENT",
+      "UNSAFE_DESERIALIZATION",
+      "UNRESTRICTED_FILE_UPLOAD"
+    ]
+  },
+  "diagnostics": [],
+  "diagnosticKinds": [],
+  "limitations": [
+    "Coverage describes supported analysis. Zero findings does not establish security.",
+    "Unsupported patterns and unresolved runtime conditions can remain even with COMPLETE coverage.",
+    "Findings describe static evidence. Runtime exploitability was not verified."
+  ],
+  "summary": {
+    "filesAnalyzed": 5,
+    "routesFound": 5,
+    "functionsFound": 7,
+    "sourcesFound": 13,
+    "sinksFound": 13,
+    "variablesFound": 25,
+    "relationshipsFound": 46,
+    "findingsFound": 20
+  },
+  "severityCounts": {
+    "CRITICAL": 0,
+    "HIGH": 13,
+    "MEDIUM": 7,
+    "LOW": 0
+  },
+  "omittedFindingCount": 0,
+  "findings": [
+    {
+      "facts": {
+        "finding": {
+          "id": "finding_006",
+          "type": "SSRF",
+          "severity": "HIGH",
+          "title": "Potential Server-Side Request Forgery",
+          "confidence": "MEDIUM",
+          "cweIds": [
+            "CWE-918"
+          ],
+          "detectionMethod": "TAINT",
+          "file": "controllers.js",
+          "line": 10,
+          "source": "request.query.lookup",
+          "sink": "fetch",
+          "route": "GET /search",
+          "routeIds": [
+            "route_003"
+          ],
+          "flow": {
+            "sourceId": "source_005",
+            "sinkId": "sink_006",
+            "nodeIds": [
+              "source_005",
+              "var_016",
+              "var_023",
+              "sink_006"
+            ]
+          },
+          "evidence": "Tainted HTTP input reaches an outbound request destination."
+        },
+        "source": {
+          "id": "source_005",
+          "type": "HTTP_INPUT",
+          "expression": "request.query.lookup",
+          "file": "controllers.js",
+          "line": 8,
+          "functionId": "func_003"
+        },
+        "sourceTrust": "express",
+        "sourceCategory": "query",
+        "sink": {
+          "id": "sink_006",
+          "type": "HTTP_REQUEST",
+          "name": "fetch",
+          "file": "controllers.js",
+          "line": 10,
+          "functionId": "func_003"
+        },
+        "function": {
+          "id": "func_003",
+          "name": "search",
+          "file": "controllers.js",
+          "line": 7
+        },
+        "sourceFunction": {
+          "id": "func_003",
+          "name": "search",
+          "file": "controllers.js",
+          "line": 7
+        },
+        "routes": [
+          {
+            "id": "route_003",
+            "method": "GET",
+            "path": "/search",
+            "file": "app.js",
+            "line": 4,
+            "handler": "search"
+          }
+        ],
+        "flowRelationships": [
+          {
+            "from": "source_005",
+            "to": "var_016",
+            "type": "ASSIGNMENT"
+          },
+          {
+            "from": "var_016",
+            "to": "var_023",
+            "type": "VARIABLE_TO_VARIABLE"
+          },
+          {
+            "from": "var_023",
+            "to": "sink_006",
+            "type": "DATA_FLOW"
+          }
+        ],
+        "modeledInputRoles": [
+          {
+            "name": "destination",
+            "argumentIndex": 0,
+            "propertyPath": []
+          }
+        ],
+        "apiProvenance": "global"
+      },
+      "ruleKnowledge": {
+        "supportedCondition": "Untrusted input reaches a modeled outbound request destination.",
+        "supportedScope": "Models supported HTTP APIs and destination-affecting arguments or properties."
+      },
+      "uncertainty": {
+        "runtimeConditions": "Network policy, DNS, redirects and client behavior affect reachability.",
+        "notEstablished": "A sent request or access to an internal service.",
+        "optionalEvidenceMissing": false
+      },
+      "evidenceSupport": {
+        "kind": "flow",
+        "relationshipStatus": "verified",
+        "graphPathStatus": "not-assessed",
+        "primary": {
+          "status": "available",
+          "evidenceId": "evidence_3_10_3_10_22"
+        },
+        "steps": [
+          {
+            "nodeId": "source_005",
+            "role": "source",
+            "file": "controllers.js",
+            "line": 8,
+            "crossesFileBoundary": false,
+            "bindingKind": null,
+            "parameterIndex": null,
+            "modeledOperations": [],
+            "callSite": null,
+            "evidence": {
+              "status": "available",
+              "evidenceId": "evidence_3_8_18_8_38"
+            }
+          },
+          {
+            "nodeId": "var_016",
+            "role": "variable",
+            "file": "controllers.js",
+            "line": 8,
+            "crossesFileBoundary": false,
+            "bindingKind": "const",
+            "parameterIndex": null,
+            "modeledOperations": [
+              "EXPRESSION"
+            ],
+            "callSite": null,
+            "evidence": {
+              "status": "available",
+              "evidenceId": "evidence_3_8_9_8_38"
+            }
+          },
+          {
+            "nodeId": "var_023",
+            "role": "variable",
+            "file": "helper.js",
+            "line": 1,
+            "crossesFileBoundary": true,
+            "bindingKind": "PARAMETER",
+            "parameterIndex": 0,
+            "modeledOperations": [
+              "EXPRESSION"
+            ],
+            "callSite": {
+              "file": "controllers.js",
+              "line": 10,
+              "column": 9,
+              "callerFunctionId": "func_003",
+              "calleeFunctionId": "func_005"
+            },
+            "evidence": {
+              "status": "available",
+              "evidenceId": "evidence_4_1_17_1_22"
+            }
+          },
+          {
+            "nodeId": "sink_006",
+            "role": "sink",
+            "file": "controllers.js",
+            "line": 10,
+            "crossesFileBoundary": true,
+            "bindingKind": null,
+            "parameterIndex": null,
+            "modeledOperations": [],
+            "callSite": null,
+            "evidence": {
+              "status": "available",
+              "evidenceId": "evidence_3_10_3_10_22"
+            }
+          }
+        ]
+      },
+      "evidenceIds": [
+        "evidence_3_8_18_8_38",
+        "evidence_3_10_3_10_22",
+        "evidence_3_8_9_8_38",
+        "evidence_4_1_17_1_22",
+        "evidence_2_4_1_4_8"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "evidence_3_8_18_8_38",
+      "file": "controllers.js",
+      "startLine": 8,
+      "endLine": 8,
+      "content": "request.query.lookup",
+      "redacted": false
+    },
+    {
+      "id": "evidence_3_10_3_10_22",
+      "file": "controllers.js",
+      "startLine": 10,
+      "endLine": 10,
+      "content": "fetch(copy(lookup))",
+      "redacted": false
+    },
+    {
+      "id": "evidence_3_8_9_8_38",
+      "file": "controllers.js",
+      "startLine": 8,
+      "endLine": 8,
+      "content": "lookup = request.query.lookup",
+      "redacted": false
+    },
+    {
+      "id": "evidence_4_1_17_1_22",
+      "file": "helper.js",
+      "startLine": 1,
+      "endLine": 1,
+      "content": "value",
+      "redacted": false
+    },
+    {
+      "id": "evidence_2_4_1_4_8",
+      "file": "app.js",
+      "startLine": 4,
+      "endLine": 4,
+      "content": "app.get",
+      "redacted": false
+    }
+  ]
+}

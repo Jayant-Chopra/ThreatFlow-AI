@@ -1,0 +1,239 @@
+{
+  "schemaVersion": "2.0",
+  "project": {
+    "name": "phase3-role-flow"
+  },
+  "files": [
+    {
+      "path": "app.js",
+      "language": "JavaScript",
+      "status": "PARSED"
+    },
+    {
+      "path": "helper.js",
+      "language": "JavaScript",
+      "status": "PARSED"
+    }
+  ],
+  "routes": [
+    {
+      "id": "route_001",
+      "method": "GET",
+      "path": "/fixture",
+      "file": "app.js",
+      "line": 7,
+      "handler": null
+    }
+  ],
+  "functions": [
+    {
+      "id": "func_001",
+      "name": null,
+      "file": "app.js",
+      "line": 7
+    },
+    {
+      "id": "func_002",
+      "name": "copy",
+      "file": "helper.js",
+      "line": 1
+    }
+  ],
+  "sources": [
+    {
+      "id": "source_001",
+      "type": "HTTP_INPUT",
+      "expression": "request.query.label",
+      "file": "app.js",
+      "line": 8,
+      "functionId": "func_001"
+    },
+    {
+      "id": "source_002",
+      "type": "HTTP_INPUT",
+      "expression": "request.query.destination",
+      "file": "app.js",
+      "line": 12,
+      "functionId": "func_001"
+    }
+  ],
+  "sinks": [
+    {
+      "id": "sink_001",
+      "type": "COMMAND_EXECUTION",
+      "name": "spawn",
+      "file": "app.js",
+      "line": 10,
+      "functionId": "func_001"
+    },
+    {
+      "id": "sink_002",
+      "type": "COMMAND_EXECUTION",
+      "name": "spawn",
+      "file": "app.js",
+      "line": 11,
+      "functionId": "func_001"
+    },
+    {
+      "id": "sink_003",
+      "type": "HTTP_REDIRECT",
+      "name": "response.redirect",
+      "file": "app.js",
+      "line": 12,
+      "functionId": "func_001"
+    }
+  ],
+  "variables": [
+    {
+      "id": "var_001",
+      "name": "express",
+      "file": "app.js",
+      "line": 1
+    },
+    {
+      "id": "var_002",
+      "name": "spawn",
+      "file": "app.js",
+      "line": 2
+    },
+    {
+      "id": "var_003",
+      "name": "copy",
+      "file": "app.js",
+      "line": 3
+    },
+    {
+      "id": "var_004",
+      "name": "app",
+      "file": "app.js",
+      "line": 5
+    },
+    {
+      "id": "var_005",
+      "name": "label",
+      "file": "app.js",
+      "line": 8
+    },
+    {
+      "id": "var_006",
+      "name": "value",
+      "file": "app.js",
+      "line": 9
+    },
+    {
+      "id": "var_007",
+      "name": "value",
+      "file": "helper.js",
+      "line": 1
+    }
+  ],
+  "relationships": [
+    {
+      "from": "source_001",
+      "to": "var_005",
+      "type": "ASSIGNMENT"
+    },
+    {
+      "from": "var_005",
+      "to": "var_007",
+      "type": "VARIABLE_TO_VARIABLE"
+    },
+    {
+      "from": "var_007",
+      "to": "var_006",
+      "type": "VARIABLE_TO_VARIABLE"
+    },
+    {
+      "from": "var_006",
+      "to": "sink_001",
+      "type": "DATA_FLOW"
+    },
+    {
+      "from": "source_002",
+      "to": "sink_003",
+      "type": "DATA_FLOW"
+    },
+    {
+      "from": "route_001",
+      "to": "func_001",
+      "type": "ROUTE_TO_FUNCTION"
+    },
+    {
+      "from": "func_001",
+      "to": "source_001",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_001",
+      "to": "source_002",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_001",
+      "to": "sink_001",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_001",
+      "to": "sink_002",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_001",
+      "to": "sink_003",
+      "type": "FUNCTION_TO_SINK"
+    }
+  ],
+  "findings": [
+    {
+      "id": "finding_001",
+      "type": "COMMAND_INJECTION",
+      "severity": "HIGH",
+      "title": "Potential Command Injection",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-78"
+      ],
+      "detectionMethod": "TAINT",
+      "file": "app.js",
+      "line": 10,
+      "source": "request.query.label",
+      "sink": "spawn",
+      "route": "GET /fixture",
+      "routeIds": [
+        "route_001"
+      ],
+      "flow": {
+        "sourceId": "source_001",
+        "sinkId": "sink_001",
+        "nodeIds": [
+          "source_001",
+          "var_005",
+          "var_007",
+          "var_006",
+          "sink_001"
+        ]
+      },
+      "evidence": "Tainted HTTP input reaches spawn through a shell-interpreted argument array."
+    }
+  ],
+  "diagnostics": [],
+  "coverage": {
+    "status": "COMPLETE",
+    "enabledRuleIds": [
+      "SQL_INJECTION",
+      "COMMAND_INJECTION",
+      "CODE_EXECUTION"
+    ]
+  },
+  "summary": {
+    "filesAnalyzed": 2,
+    "routesFound": 1,
+    "functionsFound": 2,
+    "sourcesFound": 2,
+    "sinksFound": 3,
+    "variablesFound": 7,
+    "relationshipsFound": 11,
+    "findingsFound": 1
+  }
+}

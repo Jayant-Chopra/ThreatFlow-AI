@@ -1,30 +1,21 @@
 const { buildFindings } = require('../output/findingBuilder');
-const { resolveRouteIdForFlow } = require('../model/programModel');
+const { createAnalysisContext } = require('../model/analysisContext');
 const { analyzeTaint } = require('../taint/taintAnalyzer');
+const { getImplementedRuleMetadata, RULE_IDS } = require('./ruleMetadata');
+
+const { severity = 'high' } = getImplementedRuleMetadata(RULE_IDS.SQL_INJECTION);
 
 const UNSAFE_SQL_OPERATIONS = new Set(['STRING_CONCATENATION', 'TEMPLATE_LITERAL']);
-
-function getUnsafePaths(argumentTaint) {
-  return argumentTaint.paths.filter((path) => (
-    path.operations.some((operation) => UNSAFE_SQL_OPERATIONS.has(operation))
-  ));
-}
 
 function describeUnsafeOperation(path) {
   if (path.operations.includes('TEMPLATE_LITERAL')) {
     return 'a template literal';
   }
 
-  return 'string concatenation';
+  return path.operations.includes('STRING_CONCATENATION') ? 'string concatenation' : 'untrusted statement text';
 }
 
-function collectSqlInjectionCandidates(programModel, taintResult = null) {
-  if (!programModel) {
-    return [];
-  }
-
-  const taint = taintResult ?? analyzeTaint(programModel);
-  const taintBySinkId = new Map(taint.sinks.map((sinkTaint) => [sinkTaint.sinkId, sinkTaint]));
+function run({ programModel, getSinkTaint, getRouteIdsForFlow }) {
   const candidates = [];
   const findingKeys = new Set();
 
@@ -33,29 +24,36 @@ function collectSqlInjectionCandidates(programModel, taintResult = null) {
       continue;
     }
 
-    const sinkTaint = taintBySinkId.get(sink.id);
+    const sinkTaint = getSinkTaint(sink.id);
     if (!sinkTaint || sinkTaint.isParameterized) {
       continue;
     }
 
-    const queryArgument = sinkTaint.arguments[0];
+    const statementRole = sinkTaint.roles?.find(({ role }) => role === 'query-text');
+    const queryArgument = sinkTaint.roles ? statementRole : sinkTaint.arguments[0];
     if (!queryArgument?.isTainted) {
       continue;
     }
 
-    for (const path of getUnsafePaths(queryArgument)) {
+    for (const path of queryArgument.paths) {
+      if (!statementRole && !path.operations.some((operation) => UNSAFE_SQL_OPERATIONS.has(operation))) {
+        continue;
+      }
       const key = `${path.sourceId}\u0000${sink.id}`;
       if (findingKeys.has(key)) {
         continue;
       }
       findingKeys.add(key);
 
+      const routeIds = getRouteIdsForFlow(path.sourceId, sink.id, path?.relationships);
       candidates.push({
-        type: 'SQL_INJECTION',
-        severity: 'high',
+        type: RULE_IDS.SQL_INJECTION,
+        severity,
         sourceId: path.sourceId,
         sinkId: sink.id,
-        routeId: resolveRouteIdForFlow(programModel, path.sourceId, sink.id),
+        nodeIds: [path.sourceId, ...path.relationships.map(({ to }) => to)],
+        routeId: routeIds[0] ?? null,
+        routeIds,
         evidence: `Tainted HTTP input reaches a database query through ${describeUnsafeOperation(path)}.`
       });
     }
@@ -64,8 +62,22 @@ function collectSqlInjectionCandidates(programModel, taintResult = null) {
   return candidates;
 }
 
+const sqlInjectionRule = {
+  id: RULE_IDS.SQL_INJECTION,
+  detectionMethod: 'TAINT',
+  requires: ['taintResult'],
+  run
+};
+
+function collectSqlInjectionCandidates(programModel, taintResult = null) {
+  if (!programModel) {
+    return [];
+  }
+  return run(createAnalysisContext({ programModel, taintResult: taintResult ?? analyzeTaint(programModel) }));
+}
+
 function evaluateSqlInjection(programModel, taintResult = null, startIndex = 1) {
   return buildFindings(programModel, collectSqlInjectionCandidates(programModel, taintResult), startIndex);
 }
 
-module.exports = { collectSqlInjectionCandidates, evaluateSqlInjection };
+module.exports = { sqlInjectionRule, collectSqlInjectionCandidates, evaluateSqlInjection };

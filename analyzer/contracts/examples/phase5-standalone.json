@@ -1,0 +1,241 @@
+{
+  "schemaVersion": "2.0",
+  "project": {
+    "name": "credentials-vulnerable"
+  },
+  "files": [
+    {
+      "path": "app.js",
+      "language": "JavaScript",
+      "status": "PARSED"
+    }
+  ],
+  "routes": [],
+  "functions": [
+    {
+      "id": "func_001",
+      "name": "configure",
+      "file": "app.js",
+      "line": 4
+    }
+  ],
+  "sources": [],
+  "sinks": [],
+  "variables": [
+    {
+      "id": "var_001",
+      "name": "issue",
+      "file": "app.js",
+      "line": 1
+    },
+    {
+      "id": "var_002",
+      "name": "Client",
+      "file": "app.js",
+      "line": 2
+    },
+    {
+      "id": "var_003",
+      "name": "apiKey",
+      "file": "app.js",
+      "line": 5
+    },
+    {
+      "id": "var_004",
+      "name": "authToken",
+      "file": "app.js",
+      "line": 5
+    },
+    {
+      "id": "var_005",
+      "name": "settings",
+      "file": "app.js",
+      "line": 6
+    },
+    {
+      "id": "var_006",
+      "name": "client",
+      "file": "app.js",
+      "line": 7
+    },
+    {
+      "id": "var_007",
+      "name": "clientSecret",
+      "file": "app.js",
+      "line": 8
+    },
+    {
+      "id": "var_008",
+      "name": "signingMaterial",
+      "file": "app.js",
+      "line": 10
+    }
+  ],
+  "relationships": [],
+  "findings": [
+    {
+      "id": "finding_001",
+      "type": "HARDCODED_CREDENTIALS",
+      "severity": "HIGH",
+      "title": "Potential Hardcoded Credential",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-798"
+      ],
+      "detectionMethod": "PATTERN",
+      "file": "app.js",
+      "line": 5,
+      "source": null,
+      "sink": null,
+      "route": null,
+      "routeIds": [],
+      "flow": null,
+      "evidence": "A credential literal is present in the value assigned to apiKey. Value: [REDACTED]."
+    },
+    {
+      "id": "finding_002",
+      "type": "HARDCODED_CREDENTIALS",
+      "severity": "HIGH",
+      "title": "Potential Hardcoded Credential",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-798"
+      ],
+      "detectionMethod": "PATTERN",
+      "file": "app.js",
+      "line": 5,
+      "source": null,
+      "sink": null,
+      "route": null,
+      "routeIds": [],
+      "flow": null,
+      "evidence": "A credential literal is present in the value assigned to authToken. Value: [REDACTED]."
+    },
+    {
+      "id": "finding_003",
+      "type": "HARDCODED_CREDENTIALS",
+      "severity": "HIGH",
+      "title": "Potential Hardcoded Credential",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-798"
+      ],
+      "detectionMethod": "PATTERN",
+      "file": "app.js",
+      "line": 6,
+      "source": null,
+      "sink": null,
+      "route": null,
+      "routeIds": [],
+      "flow": null,
+      "evidence": "A credential literal is present in the value assigned to password. Value: [REDACTED]."
+    },
+    {
+      "id": "finding_004",
+      "type": "HARDCODED_CREDENTIALS",
+      "severity": "HIGH",
+      "title": "Potential Hardcoded Credential",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-798"
+      ],
+      "detectionMethod": "PATTERN",
+      "file": "app.js",
+      "line": 7,
+      "source": null,
+      "sink": null,
+      "route": null,
+      "routeIds": [],
+      "flow": null,
+      "evidence": "A credential literal is present in a connection URI with an inline password. Value: [REDACTED]."
+    },
+    {
+      "id": "finding_005",
+      "type": "HARDCODED_CREDENTIALS",
+      "severity": "HIGH",
+      "title": "Potential Hardcoded Credential",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-798"
+      ],
+      "detectionMethod": "PATTERN",
+      "file": "app.js",
+      "line": 8,
+      "source": null,
+      "sink": null,
+      "route": null,
+      "routeIds": [],
+      "flow": null,
+      "evidence": "A credential literal is present in a fallback for clientSecret. Value: [REDACTED]."
+    },
+    {
+      "id": "finding_006",
+      "type": "HARDCODED_CREDENTIALS",
+      "severity": "HIGH",
+      "title": "Potential Hardcoded Credential",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-798"
+      ],
+      "detectionMethod": "PATTERN",
+      "file": "app.js",
+      "line": 9,
+      "source": null,
+      "sink": null,
+      "route": null,
+      "routeIds": [],
+      "flow": null,
+      "evidence": "A credential literal is present in the jsonwebtoken.sign key argument. Value: [REDACTED]."
+    },
+    {
+      "id": "finding_007",
+      "type": "HARDCODED_CREDENTIALS",
+      "severity": "HIGH",
+      "title": "Potential Hardcoded Credential",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-798"
+      ],
+      "detectionMethod": "PATTERN",
+      "file": "app.js",
+      "line": 10,
+      "source": null,
+      "sink": null,
+      "route": null,
+      "routeIds": [],
+      "flow": null,
+      "evidence": "A credential literal is present in the jsonwebtoken.sign key argument. Value: [REDACTED]."
+    }
+  ],
+  "diagnostics": [],
+  "coverage": {
+    "status": "COMPLETE",
+    "enabledRuleIds": [
+      "SQL_INJECTION",
+      "COMMAND_INJECTION",
+      "CODE_EXECUTION",
+      "OPEN_REDIRECT",
+      "PATH_TRAVERSAL",
+      "SSRF",
+      "XSS",
+      "NOSQL_INJECTION",
+      "HARDCODED_CREDENTIALS",
+      "WEAK_CRYPTOGRAPHY",
+      "INSECURE_COOKIE_CONFIGURATION",
+      "INSECURE_JWT_VERIFICATION",
+      "ERROR_INFORMATION_EXPOSURE",
+      "INSECURE_RANDOMNESS",
+      "DISABLED_TLS_VERIFICATION"
+    ]
+  },
+  "summary": {
+    "filesAnalyzed": 1,
+    "routesFound": 0,
+    "functionsFound": 1,
+    "sourcesFound": 0,
+    "sinksFound": 0,
+    "variablesFound": 8,
+    "relationshipsFound": 0,
+    "findingsFound": 7
+  }
+}

@@ -1,0 +1,125 @@
+{
+  "schemaVersion": "1.0",
+  "scanId": "scan_001",
+  "coverage": {
+    "status": "COMPLETE",
+    "enabledRuleIds": [
+      "SQL_INJECTION",
+      "COMMAND_INJECTION",
+      "CODE_EXECUTION",
+      "DISABLED_TLS_VERIFICATION"
+    ]
+  },
+  "riskSummary": {
+    "severityCounts": {
+      "LOW": 0,
+      "MEDIUM": 0,
+      "HIGH": 2,
+      "CRITICAL": 0
+    },
+    "overallSeverity": "HIGH",
+    "findingCount": 2,
+    "attackPathCount": 1
+  },
+  "findings": [
+    {
+      "finding": {
+        "id": "finding_001",
+        "type": "SQL_INJECTION",
+        "title": "Potential SQL injection",
+        "severity": "HIGH",
+        "confidence": "HIGH",
+        "cweIds": [
+          "CWE-89"
+        ],
+        "detectionMethod": "TAINT",
+        "file": "controllers/users.js",
+        "line": 4,
+        "source": "req.query.id",
+        "sink": "db.query",
+        "route": "GET /users",
+        "routeIds": [
+          "route_001"
+        ],
+        "flow": {
+          "sourceId": "source_001",
+          "sinkId": "sink_001",
+          "nodeIds": [
+            "source_001",
+            "var_001",
+            "var_002",
+            "sink_001"
+          ]
+        },
+        "evidence": "Untrusted input is concatenated into SQL text."
+      },
+      "attackPaths": [
+        {
+          "id": "path_001",
+          "findingId": "finding_001",
+          "routeId": "route_001",
+          "nodeIds": [
+            "route_001",
+            "func_001",
+            "source_001",
+            "var_001",
+            "var_002",
+            "sink_001",
+            "finding_001"
+          ],
+          "edgeIds": [
+            "edge_001",
+            "edge_002",
+            "edge_004",
+            "edge_005",
+            "edge_006",
+            "edge_007"
+          ],
+          "severity": "HIGH"
+        }
+      ],
+      "codeEvidence": [
+        {
+          "id": "ev_001",
+          "file": "controllers/users.js",
+          "startLine": 1,
+          "endLine": 5,
+          "content": "app.get('/users', (req, res) => {\n  const id = req.query.id;\n  const sql = 'SELECT * FROM users WHERE id = ' + id;\n  db.query(sql);\n});",
+          "redacted": false
+        }
+      ]
+    },
+    {
+      "finding": {
+        "id": "finding_002",
+        "type": "DISABLED_TLS_VERIFICATION",
+        "title": "TLS certificate verification disabled",
+        "severity": "HIGH",
+        "confidence": "HIGH",
+        "cweIds": [
+          "CWE-295"
+        ],
+        "detectionMethod": "CONFIGURATION",
+        "file": "config.js",
+        "line": 1,
+        "source": null,
+        "sink": null,
+        "route": null,
+        "routeIds": [],
+        "flow": null,
+        "evidence": "TLS client options explicitly disable certificate verification."
+      },
+      "attackPaths": [],
+      "codeEvidence": [
+        {
+          "id": "ev_002",
+          "file": "config.js",
+          "startLine": 1,
+          "endLine": 1,
+          "content": "const tlsOptions = { rejectUnauthorized: false };",
+          "redacted": false
+        }
+      ]
+    }
+  ]
+}
