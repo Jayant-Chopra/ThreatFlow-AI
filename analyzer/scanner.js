@@ -21,13 +21,22 @@ function validateProjectPath(projectPath, workingDirectory = process.cwd()) {
   if (!projectPath) {
     return { valid: false, message: 'A project path is required.' };
   }
+  if (typeof projectPath !== 'string' || typeof workingDirectory !== 'string') {
+    return { valid: false, message: 'Project paths must be strings.' };
+  }
 
   const resolvedPath = path.resolve(workingDirectory, projectPath);
   if (!fs.existsSync(resolvedPath)) {
     return { valid: false, message: 'Project path does not exist.' };
   }
 
-  if (!fs.statSync(resolvedPath).isDirectory()) {
+  let stats;
+  try {
+    stats = fs.statSync(resolvedPath);
+  } catch {
+    return { valid: false, message: 'Unable to inspect the project path.' };
+  }
+  if (!stats.isDirectory()) {
     return { valid: false, message: 'Project path is not a directory.' };
   }
 
@@ -44,8 +53,13 @@ function scanProject(projectPath, workingDirectory = process.cwd()) {
   const discoveredPaths = new Set();
 
   function visitDirectory(directoryPath) {
-    const entries = fs.readdirSync(directoryPath, { withFileTypes: true })
-      .sort((left, right) => left.name.localeCompare(right.name));
+    let entries;
+    try {
+      entries = fs.readdirSync(directoryPath, { withFileTypes: true });
+    } catch {
+      throw new ProjectPathError('Unable to read the project directory.');
+    }
+    entries.sort((left, right) => left.name.localeCompare(right.name));
 
     for (const entry of entries) {
       const entryPath = path.join(directoryPath, entry.name);

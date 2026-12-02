@@ -1525,6 +1525,447 @@ contract pack in `contracts/threatflow-contracts/`. Team publication is
 pending. A fresh checkout needs the contract pack separately. Full backend,
 graph, frontend, database, and AI integration remains unverified.
 
+### Phase 7.1 opt-in code evidence
+
+Analyzer callers can invoke `analyzeProjectWithEvidence(projectPath, workingDirectory)`
+from `analyzer.js`. This runs the normal scan and returns `output` and `parseErrors`
+alongside `evidenceByFinding` and `primaryEvidenceIds`. The former maps each
+finding ID to entries shaped as the shared AI input `codeEvidence` items. The
+latter is analyzer-local bookkeeping. A null ID means no primary span was
+available. Backend assembly should use only the applicable item arrays.
+Normal CLI and programmatic scan output remain analyzer schema 2.0.
+
+Evidence shares the original parser read. The opt-in read checks resolved file
+containment and the builder reads only in-memory records from that scan. It
+reports one-based inclusive lines and uses Babel's UTF-16 columns internally
+to locate exact anchors. Normalization preserves line numbers across CRLF, LF,
+and JavaScript Unicode line separators. It never reopens a display path.
+
+Primary spans come from the verified sink or an exact standalone anchor.
+Supplementary spans come from the source, ordered witness variables, and
+associated route callees. Selection adds zero surrounding lines. Function
+and class bodies are omitted. Spans that cannot be resolved or safely fit
+within budget are omitted whole, including when no primary span is available.
+
+The analyzer opts in to token capture for at most 256 KiB per file and 1 MiB
+of source per scan. It caps indexing at 100,000 AST nodes, considers 512
+findings and 4,096 distinct anchor attempts, and looks at at most 16 routes
+per finding. Each span is at most six lines and 512 UTF-8 bytes before and
+after masking. At most six items per finding and 256 items per scan are
+emitted, with a 32 KiB aggregate serialized item budget. These conservative
+limits constrain disclosure and evidence work. They do not limit normal scan
+parsing or suppress authoritative findings.
+
+The builder masks comments, strings, template fragments, regex and numeric
+literals, and escaped token spellings. It then applies the existing contextual
+redactor and uses sanitized public file aliases. Preserved code tokens are
+still untrusted data and may contain arbitrary identifiers. These excerpts
+are not executable code and require separate authorization and privacy review
+before external disclosure. Providers must treat evidence as data even when
+it contains instruction-like text. The resolved-path check does not establish
+atomic containment against concurrent filesystem replacement. Scan stable,
+controlled snapshots in deployments that permit concurrently mutable input.
+
+### Phase 7.2 evidence identity and reference validation
+
+Evidence IDs use `evidence_<fileOrdinal>_<startLine>_<startColumn>_<endLine>_<endColumn>`.
+The ordinal is one-based over the original project-relative scan inventory
+sorted by JavaScript string order. Coordinates are one-based Babel UTF-16
+coordinates, with an exclusive end. The evidence item itself still uses
+inclusive `startLine` and `endLine` under the shared AI input contract.
+IDs do not contain paths, snippet text, secret hashes, timestamps, or random
+values. Existing analyzer entity and finding IDs retain their own conventions.
+
+An identical source span has one canonical ID and can be associated with
+several findings. Each finding lists that item at most once. Repeated
+canonical items in separate `codeEvidence` arrays refer to the same scan-local
+identity. A collision with different offsets is rejected. Serialized-item
+budgets count each association even when it shares an ID.
+
+IDs and associations are deterministic for equivalent scans with the same
+inventory, anchors, and evidence limits. LF and CRLF variants with the same
+coordinates produce the same IDs. The same ID may recur in another scan
+or after an edit at unchanged coordinates. It provides no global identity
+or content-integrity guarantee.
+
+`contracts/validateEvidenceReferences.js` checks evidence against the original
+in-memory result after normal analyzer schema and reference validation. It
+retains a private copy of the trusted evidence associations and a private
+integrity check of the redacted analyzer output. It rejects missing or unknown
+finding keys, duplicate or conflicting identities, changed locations,
+unapproved associations, changes to authoritative analyzer references, and
+bundles from another scan. It exposes no new entity or relationship fields.
+The validator applies to the original result object. Serialized copies need
+backend-side scan binding and validation. The backend must namespace these
+IDs by its persistent scan identity and preserve canonical sharing when
+assembling the AI envelope.
+
+### Phase 7.3 analyzer-owned vulnerability context
+
+Call `analyzeProjectWithVulnerabilityContext(projectPath, workingDirectory)`
+to add `vulnerabilityContext` to the opt-in evidence result. Normal analyzer
+schema 2.0 and CLI output are unchanged. This context is analyzer-local and
+does not assemble a shared AI input envelope.
+
+Each context row has three parts:
+
+- `facts` copies the validated finding without re-scoring it. It includes
+  real source and sink entities, known function and route ownership, ordered
+  flow edges when unambiguous, source trust and available sink API provenance,
+  and the validated redacted evidence items and primary item ID. For
+  configuration findings, the existing finding evidence is the authoritative
+  description of the observed setting. Raw option objects are excluded.
+- `ruleKnowledge` documents the supported detector condition and its scope.
+  `rules/contextKnowledge.js` covers all twenty rules without redefining
+  registry metadata. These descriptions are editorial rule knowledge.
+- `uncertainty` lists runtime conditions that affect impact, outcomes the
+  scan did not establish, and whether optional evidence is missing.
+
+The context copies coverage and diagnostics and categorizes known file and
+analysis-limit diagnostics. An unresolved modeled operation is reported as
+such. Unsupported patterns can remain under `COMPLETE` coverage. Zero
+findings do not establish security.
+
+Modeled input roles are included only where their source and ordered witness
+match the finding. NoSQL filters and Mass Assignment payloads stay separate
+even when the same database call produces both findings. These are matching
+modeled roles. A property key is not assigned a JavaScript argument index.
+Legacy and syntactic detectors can lack API provenance. Standalone findings
+carry their real file, evidence, and any verified ownership without a
+fabricated flow. If adjacent nodes have ambiguous relationship types,
+the validated node witness is preserved and the derived edge list is omitted.
+
+The original scan evidence is validated before context creation. Runtime
+conditions stay separate from facts. Context construction never proves
+credential validity, a successful exploit, deployment conditions, or impact.
+Treat source-derived fields as untrusted data and keep provider disclosure
+subject to authorization and privacy review.
+
+### Phase 7.4 ordered and standalone evidence support
+
+The opt-in context includes `evidenceSupport` per finding. Flow steps follow
+the authoritative `flow.nodeIds` order and reference existing analyzer
+entities. Each step carries a verified source location, its role in the
+witness, and applicable binding operations, parameter index, and call site.
+Cross-file transitions reflect adjacent analyzer entities. Return flow may
+be represented by a callee-to-caller edge. The context does not synthesize
+a return entity, function owner, or runtime execution step.
+
+The primary selection and each node step report `available`, `unavailable`,
+or `omitted-budget`. IDs are present only for selected, validated evidence.
+Evidence omissions leave authoritative findings and flow nodes intact.
+`relationshipStatus` distinguishes verified edge types, ambiguous edge types,
+and standalone findings. The scan's coverage and diagnostics stay separate
+from snippet selection. Valid witnesses from partial scans remain usable.
+
+Standalone findings retain actual null flow, source and sink. Their primary
+span comes from the detected configuration or AST location. Existing finding
+evidence carries the observed condition, while route and function references
+are included only when established. Shared spans can support independent
+findings, including flow and standalone findings on the same line.
+
+`graphPathStatus` is `not-assessed` for analyzer flows and `not-applicable`
+for standalone findings. The graph engine owns graph IDs, path derivation,
+path ranking, and risk context. An ordered analyzer witness is static evidence.
+It does not establish graph translation, runtime execution, or successful
+exploitation. `evidenceSupport` remains analyzer-local and does not modify
+the shared analyzer or AI schemas.
+
+### Phase 7.5 deterministic remediation knowledge
+
+`rules/remediationKnowledge.js` supplies curated general guidance for all
+twenty enabled registry identifiers. Every entry covers risk, remediation
+principles, contextual considerations, common incorrect fixes, and
+verification. The supported detector condition and its limitations remain
+in `rules/contextKnowledge.js`. The shared registry supplies classification
+and contains no remediation fields. Finding facts, severity and confidence
+retain their authoritative values.
+
+The opt-in vulnerability context exposes the catalog as
+`remediationKnowledge` alongside `facts`, `ruleKnowledge`, and `uncertainty`.
+It is analyzer-local guidance. The shared analyzer output and AI contracts
+are unchanged. The catalog returns fixed text and never interpolates
+source code, evidence, option values, or credential data. Missing and unknown
+rule identifiers fail explicitly.
+
+SQL guidance always distinguishes fixed query structure from bound values.
+When provenance confirms a supported `pg` client, the curated variant
+describes a fixed statement with positional placeholders and separate values.
+For a supported `mysql2` or `mysql2/promise` client, it describes a fixed
+prepared statement with `?` placeholders and separate values. Confirm the
+deployed driver API and version before applying either variant. Legacy calls
+and other drivers keep generic guidance. [node-postgres query documentation](https://node-postgres.com/features/queries) and [mysql2 prepared statements](https://sidorares.github.io/node-mysql2/docs/examples/queries/prepared-statements/select).
+
+Other guidance stays general. For example, select an outbound destination
+from a vetted set, or map user input to fixed permitted record fields.
+Review suggested application changes against actual authorization, deployment,
+and library behavior. These are recommendations for review and testing.
+The analyzer does not apply patches, generate personalized advice, or fill
+AI output `remediation.summary` or `remediation.suggestedCode`.
+
+### Phase 7.6 deterministic evidence selection
+
+Call `selectEvidenceContext(scan, request, originatingOutput?)` from
+`analyzer.js` with the original result of
+`analyzeProjectWithVulnerabilityContext`. The immutable context and its
+evidence are bound to that result in memory. The optional originating output
+must be the exact output object from the same scan. Scan-local ID strings
+can recur across scans and cannot authenticate a scan on their own.
+
+The `request.purpose` values below are analyzer-local selection parameters.
+They do not add a task enum or other fields to either shared schema.
+Detailed requests specify `findingIds`. Reports can select representatives
+from the entire scan. An optional `evidenceIds` list restricts candidate
+items to existing items associated with the requested findings.
+
+| Purpose | Selection priority |
+| --- | --- |
+| `explanation` | Primary span, endpoints, witness intermediates, other context |
+| `remediation` | Affected operation, applicable verified provenance and curated guidance, then transformation and endpoint spans |
+| `attack-path` | Original ordered analyzer witness and endpoints, then intermediate snippets. Graph translation remains unassessed |
+| `report` | Full scan summary, severity counts, coverage, enabled inventory and diagnostics, then representative details ordered by authoritative severity and scan order |
+
+Detailed finding rows follow scan order, independent of requested ID order.
+Each included row gets its first eligible evidence choice before supplementary
+choices are considered. One canonical pool item can serve several rows.
+Independent findings keep their IDs. Selection never re-scores findings and
+does not produce graph risk or path rankings. Source comments, literals and
+filenames do not control purpose or ranking.
+
+| `request.limits` key | Default | Hard maximum |
+| --- | ---: | ---: |
+| `maxFindings` | 8 | 64 |
+| `maxEvidenceItems` | 24 | 128 |
+| `maxItemBytes` | 768 | 2,048 |
+| `maxEvidenceBytes` | 16 KiB | 32 KiB |
+| `maxContextBytes` | 128 KiB | 512 KiB |
+| `maxCandidates` | 128 | 512 |
+| `maxSupplementaryPerFinding` | 4 | 6 |
+
+Limits are nonnegative integers. Byte budgets measure UTF-8 JSON. Invalid
+options, unassociated IDs, and foreign result objects are rejected. The
+selector offers no file-path inputs or redaction overrides. It uses the
+validated evidence already produced by the scan and performs no parsing,
+source reads, or redaction. The authoritative scan is validated before
+selection. Optional presentation work is bounded by the limits above.
+
+`ready` means selection fits the requested bounds. It does not guarantee
+that every upstream snippet was available or that the scan was complete.
+`bounded` means detail or evidence was omitted. Complete authoritative
+counts and diagnostics remain in the response. Evidence links distinguish
+upstream `unavailable`, `omitted-budget`, and explicitly `not-selected`
+items. Spans are excluded whole. If the mandatory summary itself cannot fit,
+the selector returns a fixed `unavailable` error envelope instead of an
+incomplete report. The original result remains available to the caller.
+Backend orchestration owns provider-specific token counting and batching.
+
+On Windows x64 with Node v24.13.0, selection-only report timings over 30
+measured calls after five warmups had medians of 0.04 ms for an empty scan,
+0.07 ms for a single finding with an oversized source span, 0.72 ms for the
+twenty-rule fixture, 0.79 ms for the shared-evidence fixture, 1.02 ms for a
+180-finding synthetic project, 0.78 ms for a 51-node witness, and 0.53 ms for
+the Phase 6 partial fixture. Each workload used a completed analyzer scan.
+Timing includes reference validation and excludes scanning and provider work.
+
+### Phase 7.7 privacy and untrusted-content boundary
+
+| Boundary | Current analyzer behavior |
+| --- | --- |
+| Normal JSON, findings, entities and diagnostics | The serializer applies `safeEvidence.js` before schema and semantic validation. File aliases preserve references when a path would leak recognized data or disrupt diagnostic formatting. |
+| Source and sink displays, ordered flow and standalone context | The opt-in context uses the redacted public entities and finding evidence. Model-derived context is limited to verified IDs, coordinates and modeled roles. Raw configuration objects are excluded. |
+| Code evidence | Source and parser tokens remain internal to the scan. The builder masks literals, comments and escaped tokens, applies contextual redaction, and omits unsupported or over-budget spans whole. |
+| Evidence selection and remediation | Selection validates the originating scan and returns only authorized, already-redacted items. Curated guidance is fixed text. Source data cannot set the task or select a rule. |
+| CLI, exceptions and debug | Stdout contains validated JSON. Verbose stderr uses sanitized diagnostics. Public directory and read failures use fixed messages without native error details. There is no raw-source debug mode. Internal parser and Program Model helpers are for trusted callers. |
+| Retained examples | Phase 5 and 6 examples are generated CLI output checked for recognized fixture markers. Adversarial source remains confined to static test fixtures. |
+
+Known values are masked before generic URI-userinfo, private-key, or JWT-like
+shape handling. This keeps a recognized complete sensitive value protected even
+when a substring also matches a generic pattern. Supported representations
+include decoded JavaScript literals, their JSON-escaped spellings, URI userinfo
+and decoded copies, and single-pass URI component encodings. Selected local
+path patterns and display control characters are also masked. Evidence IDs
+contain scan-local coordinates only. Production rule IDs and finding counts
+are independent of the evidence budget.
+
+The analyzer scans discovered JavaScript files. Evidence uses their original
+in-memory source snapshot and does not read `.env`, other files, or newer source
+content. The opt-in result retains redacted snippets and reference metadata.
+Internal parse records become eligible for garbage collection after analysis.
+The analyzer controls neither downstream persistence nor provider retention.
+
+`test/evidencePrivacy.test.js` uses inert role markers, JSON-shaped data,
+fabricated identifiers, instruction-like comments, an oversized comment,
+and synthetic credential markers. Structural tests preserve actual findings
+and witnesses, reject tampered scan objects through existing validation, and
+check complete serialized outputs. Legitimate source selectors can still
+contain instruction-like text as JSON string data. These tests verify analyzer
+boundaries without testing model resistance. Arbitrary encodings, partial
+secret fragments, and unrecognized values are outside the redaction guarantee.
+
+Jayant's backend should place trusted instructions separately from scanned
+data, gate source access and tools by authorization, and constrain model
+output to the shared AI schema. Validate finding, evidence, and graph-path
+references against the originating scan and the particular finding. Reject
+invented references, preserve severity and confidence, and keep recognized
+secrets out of logs, storage and provider requests. Enforce provider budgets
+and handle AI failure independently of the deterministic scan. Schema-valid
+text still requires factual grounding checks. These controls belong to the
+backend. Phase 7.7 neither implements nor verifies them and does not establish
+LLM resistance to prompt injection.
+
+### Phase 7.8 contract compatibility and integration handover
+
+The checked shared pack under `contracts/threatflow-contracts/` still uses
+analyzer 2.0, graph 2.0, and AI input/output 1.0. The scan envelope has no
+top-level schema version. These match Phase 7.0. The checked-in graph builder
+still expects analyzer 1.0. The shared pack remains untracked and requires
+team publication. Backend adapter migration, persisted scan identity,
+graph 2.0 path generation, AI orchestration, and frontend integration remain
+external dependencies.
+
+**Jayant.** Call `analyzeProjectWithVulnerabilityContext(projectPath,
+workingDirectory)` on a server-authorized project. Validate the returned scan
+and use `selectEvidenceContext(scan, { purpose, findingIds, evidenceIds, limits })`
+for a bounded view. `findingIds` are required for detailed requests when a scan
+has findings, and `evidenceIds` are optional. The limits table above defines
+defaults and hard ceilings. Selection requires the original in-memory scan.
+Persisted results need backend scan binding and reference validation. Omitted
+evidence stays absent. `bounded` preserves authoritative totals. `unavailable`
+means the mandatory selection summary could not fit. Carry diagnostics in the
+scan record and UI. The AI input contract has coverage and no diagnostics key.
+
+| Required AI input field | Type and source | Owner and validation |
+| --- | --- | --- |
+| `schemaVersion`, `scanId` | Constant `1.0`, nonempty ID string | Backend owns the envelope version and persistent scan ID. |
+| `coverage.status`, `coverage.enabledRuleIds` | `COMPLETE`/`PARTIAL` and registry ID array from `output.coverage` | Analyzer supplies both. Preserve actual scope and enabled inventory. |
+| `riskSummary` | Severity count map, nullable overall severity, finding and path counts | Graph derives from the authoritative scan. Backend checks complete counts and real path totals. |
+| `findings[].finding` | Validated analyzer finding object from `output.findings` or selected `facts.finding` | Analyzer supplies all required keys. IDs are scan-local. Nullable `source`, `sink`, `route`, and `flow` stay nullable. Preserve severity, confidence, location and redacted evidence. |
+| `findings[].codeEvidence` | Array of `{id, file, startLine, endLine, content, redacted}` | Analyzer supplies these through `evidenceByFinding`, or dereference selected row `evidenceIds` against the selected pool. Files are sanitized project-relative paths. Lines are one-based. Validate membership, canonical identity, range, redaction and ownership. Use an empty array if unavailable. |
+| `findings[].attackPaths` | Array of objects with `id`, `findingId`, nullable `routeId`, `nodeIds`, `edgeIds`, and `severity` | Graph owns path and node/edge identities. Backend checks ownership and ordered adjacency. Use an empty array for standalone or unresolved paths. |
+
+All keys above are required by the shared analyzer-to-AI mapping. Nullable
+values are still present as keys. Context-only fields such as remediation
+knowledge, evidence support, and diagnostic categories stay outside the
+strict envelope. Selected counts represent the complete scan. A bounded
+selection is not a complete findings collection for a full AI request.
+
+**Ravish.** Use real analyzer source/sink IDs and `flow.nodeIds`, and join
+function and route references through analyzer relationships. Ordered analyzer
+witnesses are static data flow. Graph owns its node/edge IDs and paths. Preserve
+standalone findings with null flow and the valid findings of partial scans.
+Backend joins graph paths and analyzer evidence by the originating scan and
+finding ID. Independent findings can share a sink or evidence item.
+
+**Frontend.** Keep deterministic findings separate from generated guidance.
+Link explanations to available evidence, display redaction, and indicate when
+path explanations or optional evidence are unavailable. Preserve complete or
+partial coverage indicators and keep the underlying scan available if AI fails.
+
+#### Reproducible examples and verification
+
+Run `node analyzer/test/phase7Examples.js --write` to regenerate the eleven
+files under `analyzer/contracts/examples/ai-evidence/`. They contain actual
+selected analyzer contexts. The three mixed examples cover vulnerable, safe,
+and partial reports. `flow-explanation.json` shows a SQL finding,
+`cross-file-witness.json` shows the SSRF analyzer witness, and
+`standalone-credential.json` shows the remediation context. The remaining
+files cover a route-linked upload, shared evidence, a budget-limited report,
+redaction of the adversarial fixture, and the Phase 5 sensitive-data regression.
+Historical analyzer outputs are
+kept separately. No file in this directory is a complete AI envelope or a
+generated AI response.
+
+`test/phase7Compatibility.test.js` validates actual finding, coverage and
+code-evidence fields against the shared AI input schema and regenerates the
+examples on each run to verify determinism. A separate **test-only** case
+validates a complete empty AI input using the actual safe scan, the existing
+AI fixture's version and ID, and the existing graph-safe fixture's zero-risk
+summary. No graph paths are borrowed or manufactured. Nonempty full-envelope
+validation awaits a matching graph 2.0 result and real backend scan assembly.
+
+#### Grounding cases for Jayant's validator
+
+The shared `ai-completed.json`, `ai-failed.json`, and `ai-queued.json` are
+synthetic lifecycle fixtures, not LLM output. The analyzer test validates their
+structure. Use the following cases for backend semantic verification:
+
+| Case | Expected backend decision |
+| --- | --- |
+| Real finding and its own selected evidence IDs | Accept references only when both belong to the stored originating scan and finding. |
+| Same scan-local ID from a different scan, invented finding/evidence ID, or another finding's evidence ID | Reject even when the string has a valid shape. |
+| Unknown graph path, or any path cited for a standalone finding | Reject. Standalone explanations require null path explanation and empty path IDs. |
+| Changed severity/confidence or a fabricated exploitation outcome | Preserve analyzer metadata and reject unsupported statements. AI output has no authoritative severity/confidence fields. |
+| Secret text, unsupported certainty, or omitted partial coverage limitations | Reject or withhold the output. Keep the deterministic scan readable. |
+
+Validate insight IDs and citations per finding and verify report priorities
+against actual findings. Structural validation cannot establish factual
+grounding. Only authorized, redacted data may leave the process. Provider,
+token budgets, persistence, and model failure handling remain backend work.
+
+#### Phase 7 final verification and performance
+
+Run `node analyzer/test/phase7Performance.js` to compare the normal scan,
+opt-in evidence and context capture, and selection on an existing scan.
+The checkpoint used Windows x64 and Node v24.13.0, three warmups and nine
+measured runs per operation. Scan timings include reads and analysis but
+exclude CLI startup and caller serialization. Selection includes reference
+validation and excludes rescanning. No isolated peak-memory or provider
+measurements were taken.
+
+| Fixture | Source bytes | Findings | Evidence associations / unique | Item bytes / full evidence map bytes | Normal / opt-in scan ms | Single / up to eight / capped selection ms |
+| --- | ---: | ---: | ---: | ---: | --- | --- |
+| Five-file mixed project | 2,348 | 20 | 50 / 37 | 6,701 / 7,072 | 19.260 / 24.326 | 0.262 / 1.076 / 0.237 |
+| Generated 180-finding project | 4,569 | 180 | 256 / 256 | 31,940 / 35,129 | 38.004 / 53.268 | 1.031 / 1.029 / 1.183 |
+| Oversized source | 307,229 | 1 | 0 / 0 | 0 / 18 | 2.383 / 4.142 | 0.042 / 0.087 / 0.068 |
+
+The extraction budget counts serialized evidence items. Finding keys and
+array framing account for the larger map size. The selector separately
+limits total serialized context. Tests verify selection does not reparse,
+reread, or repeat redaction. Opt-in capture still incurs token collection,
+context projection, redaction, and reference validation. Larger projects
+can retain all authoritative findings while exhausting the evidence budget.
+The measurements are local controlled samples.
+
+The checkpoint suite includes the historical controlled replays and the
+Phase 6 220-case evaluation, plus evidence snapshot, identity, redaction,
+budget, and fixture-assisted compatibility regressions. The remediation and
+explanation modes have analyzer-owned data ready for assembly. Attack-path
+explanations still need validated graph context where a path exists. Reports
+retain authoritative coverage and counts. All four require backend-owned
+orchestration and separate verification of actual model behavior.
+
+#### Phase 8 verification plan
+
+1. Have a teammate who did not develop the rules select unfamiliar JavaScript
+   projects and candidate benchmark cases. Record source, license, revision,
+   dependencies and how the benchmark establishes ground truth. Keep projects
+   with unsupported languages or unreachable fixture assumptions visible as
+   limitations. Use inert local snapshots and never install or run them.
+2. Freeze rule-specific expected outcomes and evidence anchors before any
+   analyzer runs. Keep reviewers blind to results where practical. Deduplicate
+   cases against the Phase 3–6 development sets and disclose any overlap.
+3. Compare findings against frozen labels. Record false positives, false
+   negatives, unresolved behavior, and partial coverage separately. Preserve
+   the original results before changing a rule. Add qualifying failures to
+   regression tests and remove them from untouched holdout claims.
+4. Exercise larger controlled projects under time, memory, and evidence limits.
+   Check scan-root containment, safe termination, repeat stability, redaction,
+   shared evidence IDs, cross-file witnesses, and bounded context selection.
+   Report analyzer scan time and preparation overhead separately from any
+   provider timing.
+5. Jayant owns authorized model evaluation after graph and backend assembly
+   are available. Compare each explanation and recommendation with the
+   authoritative finding, cited redacted evidence, graph path if available,
+   and coverage. Score invented or wrong-scan references, unsupported impact,
+   altered severity/confidence, privacy leaks, standalone path fabrication,
+   and misleading treatment of partial or zero-finding scans. Keep provider
+   failures separate from analyzer correctness.
+
+The Phase 6 controlled corpus and same-development holdout remain regression
+material. They do not establish real-world accuracy. Phase 8 can begin with
+analyzer-only evaluation while graph publication and actual AI evaluation
+remain separate dependencies.
+
 ## Phase 3 integration example
 
 `analyzer/contracts/examples/phase3-role-flow.json` is actual CLI output

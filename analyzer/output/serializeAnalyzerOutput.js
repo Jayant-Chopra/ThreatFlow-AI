@@ -4,7 +4,7 @@ const { redactAnalyzerOutput } = require('./safeEvidence');
 
 function serializeAnalyzerOutput(model, enabledRuleIds, redactEvidence) {
   const { files, routes, functions, sources, sinks, variables, relationships, diagnostics } = model;
-  const findings = model.findings.map(({ functionId, legacyRoute, ...finding }) => {
+  const findings = model.findings.map(({ functionId, legacyRoute, column, ...finding }) => {
     if (finding.detectionMethod === 'TAINT' && !finding.flow?.nodeIds) {
       throw new Error('Invalid analyzer output: finding lacks a verified taint path');
     }

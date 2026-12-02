@@ -104,4 +104,4 @@ function createAnalysisContext(inputs) {
   return context;
 }
 
-module.exports = { createAnalysisContext };
+module.exports = { createAnalysisContext, freezeTree };

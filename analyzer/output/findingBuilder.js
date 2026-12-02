@@ -188,6 +188,7 @@ function buildInternalFindings(programModel, candidates, startIndex = 1, { requi
       legacyRoute: candidate.routeId == null ? undefined : resolveRoute(candidate.routeId, routesById),
       routeIds,
       functionId,
+      ...(column === undefined ? {} : { column }),
       flow,
       evidence: candidate.evidence.trim()
     });

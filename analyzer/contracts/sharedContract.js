@@ -9,8 +9,8 @@ function readContractJson(relativePath) {
   const file = path.join(CONTRACT_ROOT, relativePath);
   try {
     return JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch (error) {
-    throw new Error(`Unable to load shared analyzer contract file ${file}`, { cause: error });
+  } catch {
+    throw new Error('Unable to load a shared analyzer contract file.');
   }
 }
 

@@ -26,6 +26,10 @@ const { massAssignmentRule } = require('./rules/massAssignment');
 const { unsafeDeserializationRule } = require('./rules/unsafeDeserialization');
 const { unrestrictedFileUploadRule } = require('./rules/unrestrictedFileUpload');
 const { createRuleRegistry } = require('./rules/ruleRegistry');
+const { buildCodeEvidence } = require('./output/aiEvidence');
+const { registerEvidenceReferences } = require('./contracts/validateEvidenceReferences');
+const { buildVulnerabilityContext } = require('./output/vulnerabilityContext');
+const { selectEvidenceContext } = require('./output/selectEvidenceContext');
 
 const ruleRegistry = createRuleRegistry([
   sqlInjectionRule, commandInjectionRule, codeExecutionRule, openRedirectRule, pathTraversalRule, ssrfRule, xssRule,
@@ -49,9 +53,9 @@ function collectFindingCandidates(programModel, taintResult, parsedFiles = null)
   return ruleRegistry.execute({ programModel, parsedFiles: files, taintResult: taintResult ?? analyzeTaint(programModel) });
 }
 
-function analyzeProjectWithDiagnostics(projectPath, workingDirectory = process.cwd()) {
+function runScan(projectPath, workingDirectory, { captureEvidence = false, captureContext = false } = {}) {
   const scanResult = scanProject(projectPath, workingDirectory);
-  const parsedFiles = parseDiscoveredFiles(scanResult);
+  const parsedFiles = captureEvidence ? parseDiscoveredFiles(scanResult, { captureEvidence }) : parseDiscoveredFiles(scanResult);
   const programModel = buildProgramModel(parsedFiles, buildProjectIdentity(scanResult));
   const taintResult = analyzeTaint(programModel);
   programModel.diagnostics.push(...(taintResult.diagnostics ?? []));
@@ -65,7 +69,23 @@ function analyzeProjectWithDiagnostics(projectPath, workingDirectory = process.c
   const output = programModel.toOutput(ruleRegistry.listRules().map(({ id }) => id));
   const parseErrors = parsedFiles.flatMap(({ error }, index) => error
     ? [{ file: output.files[index].path, error }] : []);
-  return { output, parseErrors };
+  if (!captureEvidence) return { output, parseErrors };
+  const evidenceLinks = captureContext ? new Map() : undefined;
+  const scan = registerEvidenceReferences({ output, parseErrors, ...buildCodeEvidence(programModel, output, parsedFiles, evidenceLinks) });
+  if (captureContext) scan.vulnerabilityContext = buildVulnerabilityContext(scan, programModel, taintResult, evidenceLinks);
+  return scan;
+}
+
+function analyzeProjectWithDiagnostics(projectPath, workingDirectory = process.cwd()) {
+  return runScan(projectPath, workingDirectory);
+}
+
+function analyzeProjectWithEvidence(projectPath, workingDirectory = process.cwd()) {
+  return runScan(projectPath, workingDirectory, { captureEvidence: true });
+}
+
+function analyzeProjectWithVulnerabilityContext(projectPath, workingDirectory = process.cwd()) {
+  return runScan(projectPath, workingDirectory, { captureEvidence: true, captureContext: true });
 }
 
 function analyzeProject(projectPath, workingDirectory = process.cwd()) {
@@ -75,5 +95,8 @@ function analyzeProject(projectPath, workingDirectory = process.cwd()) {
 module.exports = {
   analyzeProject,
   analyzeProjectWithDiagnostics,
+  analyzeProjectWithEvidence,
+  analyzeProjectWithVulnerabilityContext,
+  selectEvidenceContext,
   collectFindingCandidates
 };

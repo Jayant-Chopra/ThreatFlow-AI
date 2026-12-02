@@ -1,6 +1,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const babelParser = require('@babel/parser');
+const MAX_EVIDENCE_FILE_BYTES = 256 * 1024;
+const MAX_EVIDENCE_SNAPSHOT_BYTES = 1024 * 1024;
 
 const PARSER_OPTIONS = Object.freeze({
   allowAwaitOutsideFunction: true,
@@ -30,29 +32,38 @@ function buildParseError(file, source, error) {
   return { file, source, error: parseError };
 }
 
-function parseSource(file, source) {
+function parseSource(file, source, { captureEvidence = false } = {}) {
   const normalizedFile = normalizeFilePath(file);
 
   try {
-    return {
-      file: normalizedFile,
-      source,
-      ast: babelParser.parse(source, {
-        ...PARSER_OPTIONS,
-        sourceFilename: normalizedFile
-      })
-    };
+    const ast = babelParser.parse(source, {
+      ...PARSER_OPTIONS,
+      sourceFilename: normalizedFile,
+      ...(captureEvidence ? { tokens: true } : {})
+    });
+    if (!captureEvidence) return { file: normalizedFile, source, ast };
+    const evidenceTokens = ast.tokens.map(({ type, start, end }) => ({ label: type.label ?? type, start, end }));
+    delete ast.tokens;
+    return { file: normalizedFile, source, ast, evidenceTokens };
   } catch (error) {
     return buildParseError(normalizedFile, source, error);
   }
 }
 
-function parseFile(filePath, displayPath = filePath) {
+function parseFile(filePath, displayPath = filePath, evidenceBudget) {
   const normalizedFile = normalizeFilePath(displayPath);
   let source;
 
   try {
-    source = fs.readFileSync(filePath, 'utf8');
+    let target = filePath;
+    if (evidenceBudget) {
+      target = fs.realpathSync(filePath);
+      const relative = path.relative(evidenceBudget.root, target);
+      if (!relative || path.isAbsolute(relative) || relative === '..' || relative.startsWith(`..${path.sep}`)) {
+        throw new Error('File is outside the scan root.');
+      }
+    }
+    source = fs.readFileSync(target, 'utf8');
   } catch {
     return {
       file: normalizedFile,
@@ -63,13 +74,24 @@ function parseFile(filePath, displayPath = filePath) {
     };
   }
 
-  return parseSource(normalizedFile, source);
+  const bytes = evidenceBudget && source.length <= MAX_EVIDENCE_FILE_BYTES ? Buffer.byteLength(source) : Infinity;
+  const captureEvidence = Boolean(evidenceBudget && bytes <= MAX_EVIDENCE_FILE_BYTES && bytes <= evidenceBudget.remaining);
+  if (captureEvidence) evidenceBudget.remaining -= bytes;
+  return parseSource(normalizedFile, source, { captureEvidence });
 }
 
-function parseDiscoveredFiles(scanResult) {
+function parseDiscoveredFiles(scanResult, { captureEvidence = false } = {}) {
+  let budget;
+  if (captureEvidence) {
+    try {
+      budget = { root: fs.realpathSync(scanResult.projectPath), remaining: MAX_EVIDENCE_SNAPSHOT_BYTES };
+    } catch {
+      throw new Error('Unable to resolve the project path for evidence.');
+    }
+  }
   return scanResult.files.map((file) => {
     const absolutePath = path.resolve(scanResult.projectPath, file.path);
-    return parseFile(absolutePath, file.path);
+    return parseFile(absolutePath, file.path, budget);
   });
 }
 

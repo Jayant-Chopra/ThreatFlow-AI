@@ -8,6 +8,9 @@ const PLACEHOLDER = /^(?:example|sample|fixture|dummy|placeholder|changeme|chang
 const CONNECTION_URI = /^(?:mongodb(?:\+srv)?|postgres(?:ql)?|mysql|rediss?|amqps?):\/\//i;
 const URL_USERINFO = /([a-z][a-z\d+.-]*:\/\/)([^\s/?#"'<>]+)@/gi;
 const PRIVATE_KEY = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g;
+const JWT_LIKE = /\beyJ[A-Za-z0-9_-]{4,}\.eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}(?![A-Za-z0-9_-])/g;
+const LOCAL_PATH = /(?<![\w/])(?:[a-z]:[\\/]|\/(?:Users|home|private\/var|tmp)\/)[^\s"'<>()[\]{};,]*/gi;
+const DISPLAY_CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/gu;
 const DISPLAY_FIELDS = new Set(['name', 'path', 'handler', 'expression', 'source', 'sink', 'evidence', 'title', 'message']);
 
 function addUriValue(values, value) {
@@ -99,6 +102,7 @@ function collectCredentialEvidence(parsedFiles, getOrigin, getFunctionId) {
     for (const [key] of privateKeys) {
       values.add(key);
     }
+    for (const [token] of value.matchAll(JWT_LIKE)) values.add(token);
     const distinctive = value.length >= 12 && /[a-z]/i.test(value) && /\d/.test(value) && !/\s/.test(value);
     const usefulName = namedSlot && (!AMBIGUOUS_NAME.test(normalized) || distinctive);
     const description = hasConnectionPassword && CONNECTION_URI.test(value)
@@ -132,23 +136,36 @@ function collectCredentialEvidence(parsedFiles, getOrigin, getFunctionId) {
   return { values, sites };
 }
 
+function encodedForms(value) {
+  const forms = [value, JSON.stringify(value).slice(1, -1)];
+  try {
+    const encoded = encodeURIComponent(value);
+    forms.push(encoded, encoded.replace(/%[0-9A-F]{2}/g, (part) => part.toLowerCase()));
+  } catch {
+    // Lone surrogates still retain their literal and JSON-escaped forms.
+  }
+  return forms;
+}
+
 function createEvidenceRedactor(sensitiveValues = []) {
   const values = [...new Set([...sensitiveValues].filter((value) => typeof value === 'string' && value)
-    .flatMap((value) => [value, JSON.stringify(value).slice(1, -1)]))].sort((a, b) => b.length - a.length);
-  const replacements = values.map((value) => {
-    const escaped = value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return new RegExp(value.length >= 4 ? escaped : `(?<![\\w$])${escaped}(?![\\w$])`, 'g');
-  });
+    .flatMap(encodedForms))].sort((a, b) => b.length - a.length);
+  const replacements = values.map((value) => value.length >= 4 ? value
+    : new RegExp(`(?<![\\w$])${value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w$])`, 'g'));
   return (text) => {
     if (typeof text !== 'string') {
       return text;
     }
-    let result = text.replace(URL_USERINFO, (_, scheme) => `${scheme}${REDACTED}@`)
-      .replace(PRIVATE_KEY, REDACTED);
+    // Mask complete recognized values before partial URI or path replacement.
+    let parts = [text];
     for (const pattern of replacements) {
-      result = result.split(REDACTED).map((part) => part.replace(pattern, REDACTED)).join(REDACTED);
+      parts = parts.flatMap((part) => part === null ? [null]
+        : part.split(pattern).flatMap((piece, index) => index ? [null, piece] : [piece]));
     }
-    return result;
+    return parts.map((part) => part ?? REDACTED).join('')
+      .replace(URL_USERINFO, (_, scheme) => `${scheme}${REDACTED}@`)
+      .replace(PRIVATE_KEY, REDACTED).replace(JWT_LIKE, REDACTED)
+      .replace(LOCAL_PATH, REDACTED).replace(DISPLAY_CONTROL, REDACTED);
   };
 }
 
@@ -157,7 +174,7 @@ function redactAnalyzerOutput(output, redact = createEvidenceRedactor()) {
   const paths = new Set(output.files.map(({ path }) => path));
   let next = 1;
   for (const { path } of output.files) {
-    if (redact(path) !== path) {
+    if (redact(path) !== path || /[\r\n\t\u2028\u2029]/u.test(path)) {
       let replacement;
       do {
         replacement = `[REDACTED]-file-${next++}.js`;
