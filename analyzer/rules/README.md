@@ -2006,3 +2006,30 @@ then extend taint propagation with explicit provenance and bounded analysis.
 Preserve partial coverage for unsupported or incomplete work. Keep regression
 cases for aliasing, shadowing, safe patterns, and verified path references as
 the analysis changes.
+
+## Phase 8 release checkpoint
+
+Install locked dependencies with `npm ci --prefix analyzer` from the
+repository root. The package requires Node.js 18 or newer. Phase 8 used
+Node.js 24.13.0 on Windows x64. The shared analyzer schema and registry
+must exist under `contracts/threatflow-contracts/`.
+
+Run `node analyzer/scanner.js <project-directory>` for schema 2.0 JSON.
+Add `--verbose` for sanitized diagnostics on stderr. Run
+`node --test analyzer/test/*.test.js` for the full regression suite.
+See the [contract handover](../contracts/README.md) for the evidence
+and programmatic APIs, integration ownership, and generated examples.
+
+Phase 8 corrected mixed-case URI credential leakage and a traversal
+failure on deep valid JavaScript. The [security verification record](../test/fixtures/phase8-release-safety.md)
+documents the fixes, resource limits, measured performance, and remaining
+boundaries. The [unfamiliar evaluation](../test/fixtures/phase8-evaluation.md)
+covers one supported positive and one safe case per rule and retains three
+additional misses at documented scope boundaries. See the linked records
+for the initial and final metrics and the evaluation's independence limits.
+
+For Phase 9, identify the intended contract pack and compare it with the
+distributed copy if supplied. Publish shared contracts separately, then
+verify dependency installation, tests, CLI scans, and evidence selection
+from a clean checkout before freezing the interface. Verify downstream
+graph, backend, frontend, persistence, and live AI integration separately.

@@ -1,0 +1,44 @@
+[
+  {
+    "id": "unfamiliar-scope-supplement-1",
+    "rule": "SQL_INJECTION",
+    "fixture": "phase8-unfamiliar-supplement.json",
+    "expected": "vulnerable",
+    "scope": "supported",
+    "provenance": "same-development supplement authored after initial scope review",
+    "reason": "A verified Pool receives request-derived SQL in a config object's text role despite a separate values array.",
+    "expectedFindingLocation": {
+      "file": "inventory.js",
+      "line": 5
+    },
+    "source": "const app = require('express')();\nconst { Pool } = require('pg'); const catalog = new Pool();\napp.post('/catalog', (req, res) => {\nconst clause = req.body.label;\ncatalog.query({ text: 'SELECT label FROM catalog WHERE label = ' + clause, values: [] });\n});\n"
+  },
+  {
+    "id": "unfamiliar-scope-supplement-2",
+    "rule": "CODE_EXECUTION",
+    "fixture": "phase8-unfamiliar-supplement.json",
+    "expected": "vulnerable",
+    "scope": "supported",
+    "provenance": "same-development supplement authored after initial scope review",
+    "reason": "The final Function constructor argument is executable code, while the fixed first argument names a parameter.",
+    "expectedFindingLocation": {
+      "file": "inventory.js",
+      "line": 5
+    },
+    "source": "const app = require('express')();\n\napp.post('/catalog', (req, res) => {\nconst formula = req.body.formula;\nconst calculate = new Function('price', formula);\n});\n"
+  },
+  {
+    "id": "unfamiliar-scope-supplement-3",
+    "rule": "INSECURE_RANDOMNESS",
+    "fixture": "phase8-unfamiliar-supplement.json",
+    "expected": "vulnerable",
+    "scope": "supported",
+    "provenance": "same-development supplement authored after initial scope review",
+    "reason": "A protected session cookie still uses a predictable value after numeric and string transformations.",
+    "expectedFindingLocation": {
+      "file": "inventory.js",
+      "line": 5
+    },
+    "source": "const app = require('express')();\n\napp.post('/catalog', (req, res) => {\nconst portion = Math.random() * 10000;\nres.cookie('sessionId', String(portion), { secure: true, httpOnly: true, sameSite: 'strict' });\n});\n"
+  }
+]

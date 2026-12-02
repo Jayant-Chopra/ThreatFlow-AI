@@ -75,15 +75,24 @@ test('preserves multiline LF and CRLF coordinates and Unicode identifiers while 
 test('uses the source bytes returned by the only scan read even when the file changes immediately afterwards', (t) => {
   const root = project(t, 'eval(req.query.original);');
   const file = fs.realpathSync(path.join(root, 'app.js'));
-  const read = fs.readFileSync;
+  const open = fs.openSync;
+  const close = fs.closeSync;
+  let sourceFd;
   let reads = 0;
-  t.mock.method(fs, 'readFileSync', function (name, ...args) {
-    const original = read.call(this, name, ...args);
+  t.mock.method(fs, 'openSync', (name, ...args) => {
+    const fd = open(name, ...args);
     if (name === file) {
+      sourceFd = fd;
       reads++;
+    }
+    return fd;
+  });
+  t.mock.method(fs, 'closeSync', (fd) => {
+    close(fd);
+    if (fd === sourceFd) {
+      sourceFd = undefined;
       fs.writeFileSync(file, 'eval(req.query.modified);');
     }
-    return original;
   });
   const result = analyzeProjectWithEvidence(root);
   assert.equal(reads, 1);

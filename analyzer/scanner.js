@@ -51,42 +51,41 @@ function scanProject(projectPath, workingDirectory = process.cwd()) {
 
   const files = [];
   const discoveredPaths = new Set();
+  const canonicalRoot = fs.realpathSync(validation.path);
 
-  function visitDirectory(directoryPath) {
-    let entries;
+  function readDirectory(directoryPath) {
     try {
-      entries = fs.readdirSync(directoryPath, { withFileTypes: true });
+      return fs.readdirSync(directoryPath, { withFileTypes: true })
+        .sort((left, right) => left.name.localeCompare(right.name))
+        .map((entry) => ({ entry, entryPath: path.join(directoryPath, entry.name) }));
     } catch {
       throw new ProjectPathError('Unable to read the project directory.');
     }
-    entries.sort((left, right) => left.name.localeCompare(right.name));
+  }
 
-    for (const entry of entries) {
-      const entryPath = path.join(directoryPath, entry.name);
-
-      if (entry.isDirectory()) {
-        if (!IGNORED_DIRECTORY_NAMES.has(entry.name.toLowerCase())) {
-          visitDirectory(entryPath);
-        }
-        continue;
+  const pending = readDirectory(canonicalRoot).reverse();
+  while (pending.length) {
+    const { entry, entryPath } = pending.pop();
+    if (entry.isDirectory()) {
+      if (!IGNORED_DIRECTORY_NAMES.has(entry.name.toLowerCase())) {
+        const children = readDirectory(entryPath);
+        for (let index = children.length - 1; index >= 0; index--) pending.push(children[index]);
       }
+      continue;
+    }
 
-      if (!entry.isFile() || path.extname(entry.name) !== '.js') {
-        continue;
-      }
+    if (!entry.isFile() || path.extname(entry.name) !== '.js') continue;
 
-      const relativePath = normalizePath(path.relative(validation.path, entryPath));
-      if (!discoveredPaths.has(relativePath)) {
-        discoveredPaths.add(relativePath);
-        files.push({ path: relativePath, extension: '.js' });
-      }
+    const relativePath = normalizePath(path.relative(canonicalRoot, entryPath));
+    if (!discoveredPaths.has(relativePath)) {
+      discoveredPaths.add(relativePath);
+      files.push({ path: relativePath, extension: '.js' });
     }
   }
 
-  visitDirectory(validation.path);
-
   return {
     projectPath: normalizePath(validation.path),
+    canonicalRoot,
     files
   };
 }

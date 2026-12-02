@@ -136,22 +136,40 @@ function collectCredentialEvidence(parsedFiles, getOrigin, getFunctionId) {
   return { values, sites };
 }
 
-function encodedForms(value) {
-  const forms = [value, JSON.stringify(value).slice(1, -1)];
+const escapePattern = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const normalizeEscapes = (text) => text.replace(/%[0-9a-fA-F]{2}/g, (octet) => octet.toUpperCase());
+
+function splitEncoded(text, encoded) {
+  const canonical = normalizeEscapes(text);
+  const pieces = [];
+  let start = 0;
+  for (let index = canonical.indexOf(encoded); index !== -1; index = canonical.indexOf(encoded, start)) {
+    pieces.push(text.slice(start, index));
+    start = index + encoded.length;
+  }
+  pieces.push(text.slice(start));
+  return pieces;
+}
+
+function encodedForm(value) {
   try {
     const encoded = encodeURIComponent(value);
-    forms.push(encoded, encoded.replace(/%[0-9A-F]{2}/g, (part) => part.toLowerCase()));
+    if (encoded !== value) return encoded;
   } catch {
     // Lone surrogates still retain their literal and JSON-escaped forms.
   }
-  return forms;
 }
 
 function createEvidenceRedactor(sensitiveValues = []) {
-  const values = [...new Set([...sensitiveValues].filter((value) => typeof value === 'string' && value)
-    .flatMap(encodedForms))].sort((a, b) => b.length - a.length);
-  const replacements = values.map((value) => value.length >= 4 ? value
-    : new RegExp(`(?<![\\w$])${value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w$])`, 'g'));
+  const values = [...new Set([...sensitiveValues].filter((value) => typeof value === 'string' && value))];
+  const encoded = new Set(values.map(encodedForm).filter(Boolean));
+  const forms = new Set([...values.flatMap((value) => [value, JSON.stringify(value).slice(1, -1)]), ...encoded]);
+  const replacements = [...forms].sort((a, b) => b.length - a.length).map((value) => {
+    if (encoded.has(value)) {
+      return { [Symbol.split]: (text) => splitEncoded(text, value) };
+    }
+    return value.length >= 4 ? value : new RegExp(`(?<![\\w$])${escapePattern(value)}(?![\\w$])`, 'g');
+  });
   return (text) => {
     if (typeof text !== 'string') {
       return text;

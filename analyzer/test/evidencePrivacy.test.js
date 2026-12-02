@@ -58,12 +58,12 @@ test('omits oversized comments without rereading source or accessing unrelated e
   const marker = 'fixture-privacy-oversized-instruction';
   fs.writeFileSync(app, `/* ${marker} ${'x'.repeat(300 * 1024)} */\neval(req.query.fixture);`);
   fs.writeFileSync(dotenv, 'PLACEHOLDER=fixture-privacy-env-never-read');
-  const read = fs.readFileSync;
+  const open = fs.openSync;
   let sourceReads = 0;
-  t.mock.method(fs, 'readFileSync', (name, ...args) => {
+  t.mock.method(fs, 'openSync', (name, ...args) => {
     assert.notEqual(name, dotenv);
     if (name === app) sourceReads++;
-    return read(name, ...args);
+    return open(name, ...args);
   });
   const result = analyzeProjectWithVulnerabilityContext(root);
   assert.equal(result.output.findings.length, 1);
