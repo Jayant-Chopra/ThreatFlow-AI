@@ -12,7 +12,7 @@ test('reports distinct verified file path sinks and deduplicates converging help
   assert.deepEqual(output, run('path-traversal-vulnerable'));
   assert.deepEqual(validateAnalyzerOutput(output), { valid: true, errors: [] });
   assert.deepEqual(output.coverage.enabledRuleIds,
-    ['SQL_INJECTION', 'COMMAND_INJECTION', 'CODE_EXECUTION', 'OPEN_REDIRECT', 'PATH_TRAVERSAL', 'SSRF', 'XSS', 'NOSQL_INJECTION', 'HARDCODED_CREDENTIALS', 'WEAK_CRYPTOGRAPHY', 'INSECURE_COOKIE_CONFIGURATION', 'INSECURE_JWT_VERIFICATION', 'ERROR_INFORMATION_EXPOSURE', 'INSECURE_RANDOMNESS', 'DISABLED_TLS_VERIFICATION']);
+    ['SQL_INJECTION', 'COMMAND_INJECTION', 'CODE_EXECUTION', 'OPEN_REDIRECT', 'PATH_TRAVERSAL', 'SSRF', 'XSS', 'NOSQL_INJECTION', 'HARDCODED_CREDENTIALS', 'WEAK_CRYPTOGRAPHY', 'INSECURE_COOKIE_CONFIGURATION', 'INSECURE_JWT_VERIFICATION', 'ERROR_INFORMATION_EXPOSURE', 'INSECURE_RANDOMNESS', 'DISABLED_TLS_VERIFICATION', 'PROTOTYPE_POLLUTION', 'REDOS', 'MASS_ASSIGNMENT', 'UNSAFE_DESERIALIZATION', 'UNRESTRICTED_FILE_UPLOAD']);
   assert.equal(output.coverage.status, 'COMPLETE');
   assert.deepEqual(output.findings.map(({ type, sink, source }) => [type, sink, source]), [
     ['PATH_TRAVERSAL', 'read', 'request.query.name'],

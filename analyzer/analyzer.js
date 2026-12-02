@@ -20,12 +20,18 @@ const { insecureJwtVerificationRule } = require('./rules/insecureJwtVerification
 const { errorInformationExposureRule } = require('./rules/errorInformationExposure');
 const { insecureRandomnessRule } = require('./rules/insecureRandomness');
 const { disabledTlsVerificationRule } = require('./rules/disabledTlsVerification');
+const { prototypePollutionRule } = require('./rules/prototypePollution');
+const { redosRule } = require('./rules/redos');
+const { massAssignmentRule } = require('./rules/massAssignment');
+const { unsafeDeserializationRule } = require('./rules/unsafeDeserialization');
+const { unrestrictedFileUploadRule } = require('./rules/unrestrictedFileUpload');
 const { createRuleRegistry } = require('./rules/ruleRegistry');
 
 const ruleRegistry = createRuleRegistry([
   sqlInjectionRule, commandInjectionRule, codeExecutionRule, openRedirectRule, pathTraversalRule, ssrfRule, xssRule,
   nosqlInjectionRule, hardcodedCredentialsRule, weakCryptographyRule, insecureCookieConfigurationRule, insecureJwtVerificationRule,
-  errorInformationExposureRule, insecureRandomnessRule, disabledTlsVerificationRule
+  errorInformationExposureRule, insecureRandomnessRule, disabledTlsVerificationRule, prototypePollutionRule, redosRule,
+  massAssignmentRule, unsafeDeserializationRule, unrestrictedFileUploadRule
 ]);
 
 function buildProjectIdentity(scanResult) {

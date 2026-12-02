@@ -1,10 +1,12 @@
 const { isExpressResponse } = require('../model/expressRequests');
+const { usesFunctionReconstructionSchema } = require('../model/deserializationOptions');
 
 const SQL_DRIVERS = new Set(['mysql', 'mysql2', 'mysql2/promise', 'pg']);
 const PROCESS_METHODS = new Set(['exec', 'execSync', 'execFile', 'execFileSync', 'spawn', 'spawnSync']);
 const FILE_METHODS = new Set(['readFile', 'readFileSync', 'writeFile', 'writeFileSync', 'createReadStream', 'unlink', 'rename']);
 const PROMISE_FILE_METHODS = new Set(['readFile', 'writeFile', 'unlink', 'rename']);
 const DOCUMENT_METHODS = new Set(['find', 'findOne', 'findOneAndUpdate', 'updateOne', 'deleteOne']);
+const MODEL_UPDATE_METHODS = new Set(['updateOne', 'findOneAndUpdate']);
 const CALLS = new Set(['CallExpression', 'OptionalCallExpression', 'NewExpression']);
 
 function staticMember(node) {
@@ -261,6 +263,11 @@ function identifySink(call, getOrigin, requests) {
   const api = getOrigin(call.node);
   const members = api?.memberPath?.filter((part, index) => index !== 0 || part !== 'default') ?? [];
   const method = members.at(-1);
+  if (call.isCallExpression() && api?.kind === 'package' && api.module === 'js-yaml' &&
+      members.length === 1 && method === 'load' && args.length === 2 &&
+      usesFunctionReconstructionSchema(args[1], getOrigin)) {
+    return signature('DESERIALIZATION', 'UNSAFE_DESERIALIZATION', api, method, [role(0, 'serialized-input')]);
+  }
   if (api?.kind === 'builtin') {
     if (!call.isNewExpression() && api.module === 'child_process' && members.length === 1 && PROCESS_METHODS.has(method)) {
       return processSignature(api, method, args);
@@ -300,19 +307,27 @@ function identifySink(call, getOrigin, requests) {
   if (['redirect', 'render', 'send', 'sendFile', 'download'].includes(name)) {
     return responseSignature(callee, name, args, requests, getOrigin);
   }
-  if (!['query', 'execute'].includes(name) && !DOCUMENT_METHODS.has(name)) {
+  if (!['query', 'execute', 'create'].includes(name) && !DOCUMENT_METHODS.has(name)) {
     return null;
   }
   const instance = resolveInstance(callee.get('object'), getOrigin);
   if (instance?.instance === 'sql-client' && (name === 'query' || (name === 'execute' && instance.module !== 'pg'))) {
     return sqlSignature(instance, name, args);
   }
-  if (['mongo-collection', 'mongoose-model'].includes(instance?.instance) && DOCUMENT_METHODS.has(name)) {
+  const mongoose = instance?.instance === 'mongoose-model';
+  if (mongoose && name === 'create' && args.length === 1 && !args[0].isArrayExpression() && !args[0].isSpreadElement()) {
+    return signature('DOCUMENT_DATABASE', 'MASS_ASSIGNMENT', instance, name, [role(0, 'record-fields')]);
+  }
+  if ((mongoose || instance?.instance === 'mongo-collection') && DOCUMENT_METHODS.has(name)) {
     const roles = [role(0, 'query-filter')];
-    if (['updateOne', 'findOneAndUpdate'].includes(name)) {
-      roles.push(role(1, 'update-document', false));
+    const modelUpdate = mongoose && MODEL_UPDATE_METHODS.has(name) && args[1]?.node &&
+      !args[1].isArrayExpression();
+    if (modelUpdate) {
+      roles.push(role(1, 'record-fields'));
     }
-    return signature('DOCUMENT_DATABASE', 'NOSQL_INJECTION', instance, name, roles);
+    const match = signature('DOCUMENT_DATABASE', 'NOSQL_INJECTION', instance, name, roles);
+    if (modelUpdate) match.categories.push('MASS_ASSIGNMENT');
+    return match;
   }
   return null;
 }

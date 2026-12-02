@@ -1,6 +1,8 @@
 const traverse = require('@babel/traverse').default;
 const { identifySink } = require('./sinkSignatures');
 const { buildModuleProvenance } = require('../model/moduleProvenance');
+const { identifyPrototypeWrite } = require('../model/prototypeWrites');
+const { identifyRegexEvaluation } = require('../model/regexEvaluation');
 
 const DATABASE_RECEIVERS = new Set(['db', 'connection', 'pool', 'client']);
 const DATABASE_METHODS = new Set(['query', 'execute']);
@@ -74,7 +76,7 @@ function getSinkContext(sink) {
   return sinkContexts.get(sink) ?? null;
 }
 
-function extractSinks(parsedFile, startIndex = 1, { getOrigin, requests = new Map() } = {}) {
+function extractSinks(parsedFile, startIndex = 1, { getOrigin, requests = new Map(), onRegexIssue = () => {} } = {}) {
   if (!parsedFile?.ast) {
     return [];
   }
@@ -86,8 +88,26 @@ function extractSinks(parsedFile, startIndex = 1, { getOrigin, requests = new Ma
   }
 
   traverse(parsedFile.ast, {
-    'CallExpression|OptionalCallExpression|NewExpression'(nodePath) {
-      const match = identifySink(nodePath, getOrigin, requests);
+    'AssignmentExpression|CallExpression|OptionalCallExpression|NewExpression'(nodePath) {
+      const write = identifyPrototypeWrite(nodePath);
+      if (write) {
+        const signature = {
+          type: 'PROTOTYPE_WRITE', method: write.method,
+          categories: ['PROTOTYPE_POLLUTION'],
+          roles: write.inputs.map((_, index) => ({ index, role: 'property-key', relevant: true, propertyPath: [] }))
+        };
+        const sink = {
+          id: formatSinkId(startIndex + sinks.length), type: signature.type, name: write.method,
+          file: parsedFile.file, line: nodePath.node.loc?.start.line ?? null
+        };
+        sinkContexts.set(sink, { node: nodePath.node, functionNode: getContainingFunctionNode(nodePath), signature });
+        sinks.push(sink);
+        return;
+      }
+      if (nodePath.isAssignmentExpression()) return;
+      const regex = identifyRegexEvaluation(nodePath);
+      if (regex?.issue) onRegexIssue(regex.issue);
+      const match = regex && !regex.issue ? regex : identifySink(nodePath, getOrigin, requests);
       const { callee } = nodePath.node;
       const signature = match ? {
         ...match,

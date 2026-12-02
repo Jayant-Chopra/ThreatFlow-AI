@@ -43,7 +43,7 @@ test('evaluates the expanded Phase 5 manual labels using all fifteen production 
         'throw new Error("Static fixture must never execute");'
       ].join('\n'));
       const output = analyzeProject(root);
-      assert.deepEqual(output.coverage.enabledRuleIds, Object.keys(groups), id);
+      assert.deepEqual(output.coverage.enabledRuleIds, [...Object.keys(groups), 'PROTOTYPE_POLLUTION', 'REDOS', 'MASS_ASSIGNMENT', 'UNSAFE_DESERIALIZATION', 'UNRESTRICTED_FILE_UPLOAD'], id);
       assert.deepEqual(validateAnalyzerOutput(output), { valid: true, errors: [] }, id);
       const hits = output.findings.filter(({ type }) => type === rule);
       const coverage = output.coverage.status;

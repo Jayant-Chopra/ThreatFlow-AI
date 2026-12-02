@@ -8,7 +8,7 @@ const { buildProgramModel } = require('../model/programModel');
 const { buildInternalFindings } = require('../output/findingBuilder');
 const { parseDiscoveredFiles, parseSource } = require('../parser');
 const { createRuleRegistry } = require('../rules/ruleRegistry');
-const { IMPLEMENTED_RULE_IDS } = require('../rules/ruleMetadata');
+const { IMPLEMENTED_RULE_IDS, getRegisteredRuleMetadata } = require('../rules/ruleMetadata');
 const { sqlInjectionRule } = require('../rules/sqlInjection');
 const { scanProject } = require('../scanner');
 const { analyzeTaint } = require('../taint/taintAnalyzer');
@@ -130,15 +130,29 @@ test('executes four synthetic strategies together with the existing context, bui
   const advancedRule = {
     id: 'REDOS',
     detectionMethod: 'ADVANCED',
+    requires: ['parsedFiles', 'taintResult'],
     run(context) {
-      // Assert a model relationship is usable without implementing regex detection.
+      // Exercise ownership and an already modeled flow using test-only evidence.
       const edge = context.programModel.relationships.find(({ type }) => type === 'ROUTE_TO_FUNCTION');
       const route = context.getEntity(edge.from);
       const handler = context.getEntity(edge.to);
+      const [sink] = context.programModel.sinks;
+      const [flow] = context.getSinkTaint(sink.id).arguments[0].paths;
+      assert.ok(context.getParsedFile(handler.file)?.ast);
       return [{
-        ...candidate(handler.file, handler.line, 'Synthetic ownership evidence'),
+        file: handler.file,
+        line: handler.line,
+        title: 'Synthetic ownership evidence',
+        evidence: 'Synthetic ownership evidence',
+        confidence: 'MEDIUM',
         functionId: handler.id,
         routeIds: [route.id]
+      }, {
+        ...candidate(sink.file, sink.line, 'Synthetic advanced flow evidence'),
+        sourceId: flow.sourceId,
+        sinkId: sink.id,
+        nodeIds: [flow.sourceId, ...flow.relationships.map(({ to }) => to)],
+        routeIds: context.getRouteIdsForFlow(flow.sourceId, sink.id)
       }];
     }
   };
@@ -150,11 +164,13 @@ test('executes four synthetic strategies together with the existing context, bui
   assert.deepEqual(validateAnalyzerOutput(output), { valid: true, errors: [] });
   assert.deepEqual(output.findings.map(({ id, detectionMethod }) => [id, detectionMethod]), [
     ['finding_001', 'TAINT'], ['finding_002', 'PATTERN'],
-    ['finding_003', 'CONFIGURATION'], ['finding_004', 'ADVANCED']
+    ['finding_003', 'CONFIGURATION'], ['finding_004', 'ADVANCED'], ['finding_005', 'ADVANCED']
   ]);
   assert.ok(output.findings[0].flow.nodeIds.length >= 2);
-  assert.ok(output.findings.slice(1).every(({ flow }) => flow === null));
+  assert.ok(output.findings.slice(1, 4).every(({ flow }) => flow === null));
   assert.deepEqual(output.findings[3].routeIds, [output.routes[0].id]);
+  assert.equal(output.findings[3].severity, getRegisteredRuleMetadata('REDOS').severity);
+  assert.deepEqual(output.findings[4].flow, output.findings[0].flow);
 });
 
 test('rejects invalid standalone locations, metadata and references through the builder', () => {

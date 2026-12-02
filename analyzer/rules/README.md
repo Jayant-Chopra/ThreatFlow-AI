@@ -1158,10 +1158,304 @@ one application. The complete Phase 5 analyzer suite passed 268 tests.
 ## Phase 6 implementation reference
 
 The five shared entries below are `ADVANCED`, targeted at `FULL`, and
-marked `PLANNED`. Each omits severity. No local fallback is authorized.
-Implementation can use the shared frozen AST, bindings, provenance,
-sources, and existing verified flows. Use standalone evidence whenever
-the analyzer cannot establish a genuine ordered source-to-sink witness.
+marked `PLANNED`. Their identifiers, CWEs, and strategies come from the
+shared registry. Each currently omits severity. Phase 6.0 approves specific
+local fallbacks in `rules/ruleMetadata.js`. Valid registry severity takes
+precedence, and a supplied invalid value fails validation against schema 2.0.
+A rule without an approved fallback must resolve severity before activation.
+The registry omissions remain a shared metadata discrepancy. The runtime
+enabled the fifteen Phase 5 rules at the Phase 6.0 checkpoint.
+
+| Registry ID | CWE | Approved fallback |
+| --- | --- | --- |
+| `PROTOTYPE_POLLUTION` | CWE-1321 | `HIGH` |
+| `REDOS` | CWE-1333 | `MEDIUM` |
+| `MASS_ASSIGNMENT` | CWE-915 | `HIGH` |
+| `UNSAFE_DESERIALIZATION` | CWE-502 | `HIGH` |
+| `UNRESTRICTED_FILE_UPLOAD` | CWE-434 | `HIGH` |
+
+The shared read-only context exposes parsed Babel ASTs, binding and expression
+facts, API provenance, and bounded taint results. The existing rule engine and
+Finding Builder support `ADVANCED` candidates with standalone `flow: null` or
+with verified source, sink, and ordered relationships. A test-only definition
+exercises both forms together. Keep static configuration evidence redacted and
+use standalone evidence whenever only a structural or configuration match is
+established. Phase 6.0 leaves the scanner and taint engine unchanged. Add
+specialized capabilities alongside their first consumers.
+
+| Category | Supported | Partial | Unsupported for this category |
+| --- | --- | --- | --- |
+| Prototype Pollution | Computed keys in the AST, fixed nested properties and object-literal construction | Dynamic writes, object aliases and separate key/value provenance. Existing key provenance is specialized for query filters | Semantics of merge libraries and general key-validation proofs |
+| ReDoS | Regex literal ASTs, lexical binding and bounded HTTP input flow for modeled signatures | Constructor recognition from AST and static literals, with no dedicated pattern resolver | Regex evaluation signatures, input-to-regex evidence and static complexity classification |
+| Mass Assignment | Whole request-body sources, statically known object spread and field projection | Assignments, unknown fields and verified MongoDB/Mongoose query API provenance. Payload roles require dedicated flow support | Sensitive field policy, allowlist verification and runtime model-schema enforcement |
+| Unsafe Deserialization | Literal-backed options and supported import/binding provenance | General request taint can supply a future modeled parser argument | Verified deserializer signatures, parser input roles and data-only versus object-reconstruction mode classification |
+| Unrestricted File Upload | Owned Express upload metadata sources and static options helpers | Existing route and middleware ownership, without upload-middleware configuration association | Upload middleware semantics, file-validation callback analysis, effective storage, size and count restrictions |
+
+For upcoming structural checks, use explicit deterministic bounds and reason
+from ASTs or static configuration. Never execute scanned regex patterns,
+deserialize scanned data, or invoke scanned middleware. Existing taint traversal
+is capped at 128 edges per path, 4,096 steps per sink and 200,000 per scan.
+Local calls are bounded by depth 8 and 128 call contexts.
+
+### Phase 6.1 Prototype Pollution
+
+The production registry now enables sixteen rules. `PROTOTYPE_POLLUTION`
+uses the shared `ADVANCED` strategy and CWE-1321. Its approved local `HIGH`
+severity applies while the registry omits severity. The shared status is
+still `PLANNED` and `coverage.enabledRuleIds` reports the runtime inventory.
+
+`model/prototypeWrites.js` recognizes computed `=` assignments to the
+lexically unshadowed `Object.prototype` and direct `Object.assign` calls
+to that target with one inline object literal source. A constant alias of
+the prototype can serve as the target. The sink tracks computed keys and
+excludes values, spread sources, and fixed property names. A consequent
+guard using strict equality between the unchanged key binding and a known
+string narrows the modeled key to a fixed value within that branch.
+Ordinary and null-prototype objects are outside this shared-target matcher.
+
+`rules/prototypePollution.js` requires an ordered witness through the existing
+bounded taint engine. The two inert fixture projects and `prototypePollution.test.js`
+check key flow through a helper and into a merge, unrelated APIs, unchanged
+fixed-key and value-only cases, lexical shadowing, and deterministic CLI output.
+The fixture named `prototype-safe` contains out-of-scope writes for negative
+testing. An empty result does not establish that modifying a shared prototype
+is safe.
+
+Arbitrary deep traversal, recursive merges, denylist checks, aliased merge
+functions, unverified third-party merge semantics, and runtime replacement
+of built-in APIs remain outside the supported model. Runtime reachability,
+property descriptors, and prototype freezing are unresolved. This scope can
+miss pollution through ordinary targets, other prototypes, or fixed-key writes.
+
+### Phase 6.2 Regular Expression Denial of Service
+
+The runtime enables seventeen rules. The shared `REDOS` entry defines
+`ADVANCED` and CWE-1333. It still reports `PLANNED` and omits severity.
+The approved `MEDIUM` fallback applies until the registry supplies a valid severity.
+
+`model/regexEvaluation.js` resolves regex literals and lexically unshadowed
+`RegExp` calls or constructors with static strings and flags. It follows
+unchanged, single-use receiver aliases and static pattern constants using the
+existing constant resolver. It recognizes a single input argument at a direct
+`.test` or `.exec` call. Regex construction by itself produces no sink.
+
+The structural parser recognizes literal characters, boundary anchors,
+capturing groups, alternation and simple quantifiers in the supported subset.
+It looks for two anchored shapes with overlapping partitions under an outer
+repetition: nested repetition of one literal atom, and two literal alternatives
+where one is two copies of the other. Overlap is a potential backtracking
+condition. Engine optimizations and actual evaluation cost are unverified.
+Supported flags are no flags or `u`. Character classes, escapes, lookaround,
+backreferences, custom regex implementations and string-based regex APIs remain
+outside the matched scope.
+
+Supported input bounds include fixed string literals and an enclosing `if`
+consequent that verifies both primitive string type and length at most 16 on
+the same unchanged lexical binding. The rule requires an ordered HTTP-source
+witness to the evaluation argument. The finding cites the regex location and
+method without copying pattern text. Unknown patterns and input contexts remain
+unresolved, including generic type assertions and guards outside the evaluation
+branch.
+
+The analyzer performs a bounded structural pass over at most 512 UTF-16 code
+units each for pattern and flags, and permits up to 16 nested groups. It uses
+no native compilation or evaluation of scanned patterns. Size or depth limits
+and malformed structures encountered within the parser's subset produce
+`RULE_INCOMPLETE` and `PARTIAL` coverage. Unsupported syntax may yield no
+finding. `test/redos.test.js` verifies the CLI, flow relationships,
+determinism, and termination on static malformed and over-budget patterns.
+
+### Phase 6.3 Mass Assignment
+
+The production registry enables eighteen rules. `MASS_ASSIGNMENT` uses
+the shared CWE-915 and `ADVANCED` strategy. The shared entry still says
+`PLANNED` and omits severity. The approved `HIGH` fallback applies while
+severity is absent.
+
+For a statically resolved Mongoose model, `create` uses its single record
+argument. `updateOne` and `findOneAndUpdate` use the second argument and
+recognize the immediate field maps inside `$set` and `$setOnInsert`. Query
+filters retain their separate NoSQL role. Options, projections and callbacks
+do not enter the record-field role.
+
+The local flow model tracks field selection separately from values. Whole
+request-body objects, body-derived computed keys, and object spreads that
+preserve uncontrolled fields contribute to the write role. The rule uses
+ordered paths from verified Express body sources. It supports bindings,
+body destructuring, and the existing bounded local helper analysis. Fixed
+object projections, including supported helpers that copy named fields, keep
+selected fields independent of tainted values. Model schemas and generic
+validation do not establish authorization to write particular fields.
+
+The rule reports potential uncontrolled field selection. It does not infer
+privileged attributes, runtime persistence, or authorization bypass. Nested
+updates outside the supported operator maps, array and pipeline forms,
+instance writes, native driver writes, external field-picking APIs, and
+runtime schema and middleware effects remain outside this scope.
+
+The `mass-assignment-vulnerable` fixture includes independent NoSQL Injection
+and Mass Assignment paths on one database call, and independent Prototype
+Pollution and Mass Assignment sinks sharing a request source. The earlier
+`nosql-safe` fixture still has zero NoSQL Injection findings. Its unrestricted
+update payload now produces a Mass Assignment finding.
+
+### Phase 6.4 Unsafe Deserialization
+
+`UNSAFE_DESERIALIZATION` is the nineteenth production rule. It uses CWE-502
+and the shared `ADVANCED` strategy. The shared registry still says `PLANNED`
+and omits severity, so the approved `HIGH` fallback applies.
+
+The rule models one explicit `js-yaml` v4-style configuration. A proven
+package `load` call uses argument 0 as serialized data when argument 1 is
+a static options object whose schema extends `js-yaml.DEFAULT_SCHEMA` with
+the real `js-yaml-js-types.all` export. The upstream add-on documents that
+this schema includes JavaScript function reconstruction. The analyzer
+recognizes this explicit API shape and does not resolve installed versions,
+load either dependency, or establish that a deployed call can execute code.
+[Add-on documentation](https://github.com/nodeca/js-yaml-js-types#usage)
+
+CommonJS aliases and other imports supported by package provenance can
+identify the loader and type bundle. Static options and schema aliases must
+resolve through the existing single-use constant checks. Ordinary JSON
+parsing, a restricted YAML schema, bare `load` calls, opaque options, and
+unrelated or shadowed bindings do not match. Older YAML APIs, other
+deserializers, arbitrary schema composition, and custom callbacks remain
+outside this rule's scope.
+
+Findings require ordered source-to-sink evidence into the serialized input
+role. Trusted fixed input and configuration alone produce no finding.
+Evidence names the API behavior and excludes serialized text. The CLI
+fixtures verify separate Unsafe Deserialization and Dangerous Code Execution
+findings, helper flow, deduplication, and absence of inert serialized markers
+from stdout and verbose stderr.
+
+### Phase 6.5 Unrestricted File Upload
+
+`UNRESTRICTED_FILE_UPLOAD` is the twentieth production rule. It uses CWE-434
+and the shared `ADVANCED` strategy. The shared entry still says `PLANNED`
+and omits severity, so the approved `HIGH` fallback applies.
+
+`model/uploadConfiguration.js` matches proven Multer factories and direct
+`.single`, `.array`, and `.any` middleware registrations on verified Express
+routes with static paths. It follows supported constant aliases for the
+middleware and static options. The rule reports a disk write when it can
+establish both the storage mode and unconditional file acceptance. The
+supported disk modes are a fixed `dest` and Multer `diskStorage` with default
+or fixed destination. The supported acceptance forms are the documented
+default and a simple callback that directly accepts every file. A downstream
+handler can reject later processing, but it cannot prevent a disk write
+that happens inside earlier upload middleware. [Multer documentation](https://github.com/expressjs/multer#api)
+
+Fixed size and count limits provide context. A recognized zero file count or
+size is excluded. Missing size limits alone never trigger CWE-434. Rejecting
+or conditional filters, memory storage, and unknown custom storage are
+outside this disk-write finding condition. MIME and extension checks do not
+establish content validation. Validation of memory buffers and subsequent
+persistence still require downstream analysis.
+
+The rule emits route-linked standalone findings with null flow, source, and
+sink. Evidence includes the middleware installation and configuration lines
+and excludes destination and file content. One middleware registered on two
+routes produces distinct findings. Repeated middleware on one route is
+deduplicated. Global middleware, dynamic routes and options, custom storage
+behavior, runtime deployment, public accessibility, and executable handling
+remain unverified.
+
+### Phase 6.7 controlled verification
+
+The production scan executes all twenty rules from the shared registry in
+one pass with one parse, one shared rule context, and one taint computation.
+The three `BASELINE` entries use their existing `HIGH` defaults when shared
+severity is absent. The other seventeen entries still say `PLANNED` and
+omit severity, so their approved analyzer-local values apply. A valid
+shared severity takes precedence. Tests reject an invalid supplied severity
+and verify that unapproved missing severity remains unresolved.
+
+| Rule | CWE | Strategy | Effective severity |
+| --- | --- | --- | --- |
+| `SQL_INJECTION` | CWE-89 | TAINT | HIGH |
+| `COMMAND_INJECTION` | CWE-78 | TAINT | HIGH |
+| `CODE_EXECUTION` | CWE-95 | TAINT | HIGH |
+| `OPEN_REDIRECT` | CWE-601 | TAINT | MEDIUM |
+| `PATH_TRAVERSAL` | CWE-22 | TAINT | HIGH |
+| `SSRF` | CWE-918 | TAINT | HIGH |
+| `XSS` | CWE-79 | TAINT | MEDIUM |
+| `NOSQL_INJECTION` | CWE-943 | TAINT | HIGH |
+| `HARDCODED_CREDENTIALS` | CWE-798 | PATTERN | HIGH |
+| `WEAK_CRYPTOGRAPHY` | CWE-327 | PATTERN | MEDIUM |
+| `INSECURE_COOKIE_CONFIGURATION` | CWE-614, CWE-1004 | CONFIGURATION | MEDIUM |
+| `INSECURE_JWT_VERIFICATION` | CWE-347 | PATTERN | HIGH |
+| `ERROR_INFORMATION_EXPOSURE` | CWE-209 | PATTERN | MEDIUM |
+| `INSECURE_RANDOMNESS` | CWE-338 | PATTERN | MEDIUM |
+| `DISABLED_TLS_VERIFICATION` | CWE-295 | CONFIGURATION | HIGH |
+| `PROTOTYPE_POLLUTION` | CWE-1321 | ADVANCED | HIGH |
+| `REDOS` | CWE-1333 | ADVANCED | MEDIUM |
+| `MASS_ASSIGNMENT` | CWE-915 | ADVANCED | HIGH |
+| `UNSAFE_DESERIALIZATION` | CWE-502 | ADVANCED | HIGH |
+| `UNRESTRICTED_FILE_UPLOAD` | CWE-434 | ADVANCED | HIGH |
+
+Run the historical replays and the expanded evaluation from the repository
+root with `node --test --test-reporter=tap analyzer/test/phase3Verification.test.js analyzer/test/phase4Accuracy.test.js analyzer/test/phase5Accuracy.test.js analyzer/test/phase6Accuracy.test.js`.
+The Phase 6 runner emits one JSON diagnostic per case with the case ID,
+fixture, manual label and justification, observed result, coverage, finding
+representation, other rules, and classification. The advanced labels in
+`test/fixtures/phase6-accuracy.js` were fixed before the first evaluation.
+The Phase 6 evaluation extends the unchanged Phase 5 dataset. Scoring checks
+only the named rule, excludes unsupported cases from binary metrics, and
+keeps a missing finding under partial coverage out of true negatives.
+
+| Evaluation | TP | FP | TN | FN | Unsupported | Precision / Recall / F1 |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Phase 3 historical labels, replayed | 7 | 0 | 6 | 0 | 2 of 15 | 1 / 1 / 1 |
+| Phase 4 replay | 40 | 0 | 40 | 0 | 8 of 88 | 1 / 1 / 1 |
+| Phase 5 replay | 75 | 0 | 75 | 0 | 15 of 165 | 1 / 1 / 1 |
+| Phase 6 controlled | 100 | 0 | 100 | 0 | 20 of 220 | 1 / 1 / 1 |
+| Phase 6 preliminary holdout | 3 | 0 | 2 | 0 | 0 of 5 | 1 / 1 / 1 |
+
+Each Phase 6 controlled rule has 5 TP, 5 TN, 0 FP, 0 FN and 1 unsupported
+case. Advanced unsupported cases cover unresolved target identity, a dynamic
+regex, an opaque update pipeline, unknown parser options and an opaque upload
+filter. Holdout metrics are undefined for the negative-only Mass Assignment
+and Unsafe Deserialization subsets. The five holdout cases were selected in
+the same development process and evaluated before any changes could be made
+in response. No fixes resulted from those cases. These selected fixtures
+do not establish real-world accuracy.
+
+The historical, Phase 4, Phase 5, and Phase 6 CLI fixtures passed schema 2.0
+and semantic validation on 18 paired scans. Repeats matched byte for byte.
+The full mixed scan reported 12 flow findings, 8 standalone findings,
+13 `HIGH` and 7 `MEDIUM`. Partial scans retained valid findings, while call
+and regex limit diagnostics remained visible. Recognized synthetic markers
+were absent from complete output and verbose diagnostics. Runtime tests
+blocked loading fixture dependencies and checked that `Object.prototype`
+was unchanged. Static review found no native evaluation of scanned regexes,
+deserialization of scanned input, middleware invocation, or exposure to
+runtime fixture network or database operations.
+
+Run `node analyzer/test/phase4Performance.js` for the comparable in-process
+workloads and `node analyzer/test/phase6Performance.js` for the larger
+controlled sample and end-to-end CLI. The following medians used three
+warmups and seven measured runs on Windows x64 and Node v24.13.0.
+
+| Workload | Phase 5 ms | Phase 6 ms |
+| --- | ---: | ---: |
+| 1 file, 140 bytes | 2.01 | 1.92 |
+| 8 files, 1,120 bytes | 9.37 | 7.68 |
+| 32 files, 4,502 bytes | 31.16 | 27.43 |
+| Deep chain, 2,070 bytes | 21.21 | 21.71 |
+| Recursion, 97 bytes | 0.80 | 0.88 |
+| Cycle, 85 bytes | 0.81 | 1.29 |
+| 64 advanced fixture files, 45,056 bytes, in-process | — | 195.93 |
+| 5-file mixed project, 2,348 bytes, end-to-end CLI | — | 693.33 |
+
+The in-process measurements cover parsing through candidate collection and
+exclude file I/O and serialization. The CLI includes process startup, scanning,
+serialization, and reading JSON in the benchmark parent. Median post-run RSS
+was 271.95 MiB for the 64-file in-process workload. The CLI harness measured
+72.07 MiB for the parent process. Child peak RSS was not measured. The cyclic
+microcase terminated with a valid candidate. The deep and recursive cases
+reported the existing limits. Sub-millisecond differences and independently
+timed baselines cannot establish a scalability trend.
 
 | Registry ID | CWE | Bounded starting scope and regression cases |
 | --- | --- | --- |
@@ -1170,6 +1464,66 @@ the analyzer cannot establish a genuine ordered source-to-sink witness.
 | `MASS_ASSIGNMENT` | CWE-915 | Extend verified persistence signatures to distinguish update or creation payloads from filters. Reuse object-property tracking and require evidence of sensitive field exposure. Test broad input binding versus a fixed allowed field projection. Schema policies, aliases, and field allowlists need bounded modeling. Use a flow only for an established input-to-write witness. |
 | `UNSAFE_DESERIALIZATION` | CWE-502 | Resolve a supported parser's actual package and options, then distinguish data-only modes from modes capable of unsafe type reconstruction. Test both safe and unsafe configurations, and unrelated functions named parse. Library versions and opaque loaders need separate scope. Configuration evidence can be standalone. |
 | `UNRESTRICTED_FILE_UPLOAD` | CWE-434 | Reuse Express middleware ownership and upload metadata provenance. Verify the upload middleware, storage handling, and supported restrictions. Test a proven permissive upload configuration versus bounded size and type controls. File extensions and client metadata alone do not establish content validation. Prefer standalone configuration findings until a genuine upload flow is modeled. |
+
+### Phase 6 handover and Phase 7 readiness
+
+The Phase 6 CLI examples are in `analyzer/contracts/examples/`. The names
+are `phase6-mixed-vulnerable.json`, `phase6-mixed-safe.json`,
+`phase6-mixed-partial.json`, `phase6-cross-rules.json`, and
+`phase6-upload-standalone.json`. Run `node analyzer/scanner.js` against the
+corresponding projects under `analyzer/test/fixtures/` to regenerate them.
+The standalone example uses `upload-vulnerable`. Historical examples remain
+at their original paths. Compared with Phase 5, the five advanced rules add
+four supported flow categories and one route-linked standalone category.
+The older `nosql-safe` fixture gains an independent Mass Assignment finding.
+
+- **Jayant, backend and AI.** Use `coverage.enabledRuleIds` for the runtime
+  inventory. Preserve finding identity, effective severity, confidence,
+  CWE, strategy, diagnostics, and partial results across storage and API
+  boundaries. Namespace scan-local IDs by scan. Preserve null references
+  and redacted evidence. Validate the AI input and reconcile AI output
+  against the originating scan before storing or displaying it.
+- **Ravish, graph.** Use actual source, variable and sink IDs and ordered
+  relationships. Resolve sink and source function ownership and optional
+  route references from emitted entities. Preserve independent findings even
+  when they share a source, sink, or route. Keep standalone findings with
+  null flow and no fabricated paths. Retain valid findings in partial scans.
+  The checked-in graph builder still accepts analyzer schema 1.0.
+- **Frontend.** Show the actual enabled inventory, effective severity and
+  confidence, redacted evidence, and complete or partial coverage. Render
+  standalone findings with their available location and route information.
+  Indicate when attack-path evidence is unavailable. Zero findings does not
+  establish that a project is secure.
+
+The shared `ai-input.schema.json` requires `scanId`, coverage, risk summary,
+and each authoritative finding with separate `attackPaths` and `codeEvidence`
+arrays. The shared `ai-output.schema.json` references findings by `findingId`
+and includes explanation, remediation, attack-path explanation, `evidenceIds`,
+and `pathIds`. Analyzer schema 2.0 supplies the finding and flow witnesses.
+Graph path IDs, scan IDs, and the final AI envelope belong to downstream
+integration. The analyzer currently emits no structured `codeEvidence` spans.
+
+| AI use | Analyzer evidence available | Remaining work |
+| --- | --- | --- |
+| Vulnerability explanation | Finding ID, rule, CWE, strategy, file, line, effective severity, confidence, and redacted evidence | Derive bounded evidence IDs and optional redacted spans with provenance |
+| Remediation guidance | Rule and verified API, argument role, or configuration evidence as available | Check evidence references. Present recommendations as guidance without changing authoritative findings |
+| Attack-path explanation | Ordered flow node IDs, actual endpoints, graph relationships, and route/function ownership where available | Validate downstream path IDs and leave path arrays empty for standalone findings |
+| Report generation | Coverage, enabled inventory, diagnostics, and actual finding counts | Derive risk summaries from validated records and carry incomplete coverage into the report |
+
+Analyzer-owned Phase 7 work is to define bounded evidence spans, stable
+evidence IDs, selection rules, and tests for redaction and provenance. The
+backend owns orchestration, provider selection, envelope assembly, and
+post-validation. Treat scanned strings, comments, paths, and evidence as
+untrusted data. AI must ignore embedded instructions, preserve authoritative
+severity and confidence, and avoid invented endpoints, paths, exploitation
+conditions, and claims of complete coverage. Keep credentials out of logs,
+storage, reports, and model requests. Phase 6 redaction covers recognized
+formats within its tested scope.
+
+The runtime schema and rule registry still come from the untracked shared
+contract pack in `contracts/threatflow-contracts/`. Team publication is
+pending. A fresh checkout needs the contract pack separately. Full backend,
+graph, frontend, database, and AI integration remains unverified.
 
 ## Phase 3 integration example
 

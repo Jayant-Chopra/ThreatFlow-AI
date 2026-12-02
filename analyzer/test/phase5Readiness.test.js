@@ -34,9 +34,8 @@ test('resolves all seven approved severities and exposes only implemented rules'
     assert.throws(() => getRegisteredRuleMetadata(type, [{ ...entry, severity: null }]), /Invalid shared rule registry/);
     assert.deepEqual(getImplementedRuleMetadata(type), getRegisteredRuleMetadata(type));
   }
-  assert.equal(getRegisteredRuleMetadata('REDOS', [{
-    type: 'REDOS', cweIds: ['CWE-1333'], detectionMethod: 'ADVANCED'
-  }]).severity, undefined);
+  const { severity: shared, ...withoutSeverity } = entries.find(({ type }) => type === 'SQL_INJECTION');
+  assert.equal(getRegisteredRuleMetadata(withoutSeverity.type, [withoutSeverity]).severity, undefined);
 });
 
 test('standalone registry candidates preserve locations and distinct same-line findings without taint', () => {
@@ -109,7 +108,7 @@ test('keeps recognized literals out of full CLI JSON, verbose diagnostics and pu
   const output = JSON.parse(result.stdout);
   assert.deepEqual(output, publicResult.output);
   assert.deepEqual(validateAnalyzerOutput(output), { valid: true, errors: [] });
-  assert.equal(output.coverage.enabledRuleIds.length, 15);
+  assert.equal(output.coverage.enabledRuleIds.length, 20);
   assert.equal(output.coverage.status, 'PARTIAL');
   const codeFindings = output.findings.filter(({ type }) => type === 'CODE_EXECUTION');
   assert.equal(codeFindings.length, 7);

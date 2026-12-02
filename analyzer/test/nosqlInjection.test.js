@@ -14,7 +14,7 @@ test('reports structured filters, computed keys and interpreted fields from veri
   assert.equal(output.coverage.status, 'COMPLETE');
   assert.deepEqual(output.coverage.enabledRuleIds, [
     'SQL_INJECTION', 'COMMAND_INJECTION', 'CODE_EXECUTION', 'OPEN_REDIRECT', 'PATH_TRAVERSAL', 'SSRF', 'XSS',
-    'NOSQL_INJECTION', 'HARDCODED_CREDENTIALS', 'WEAK_CRYPTOGRAPHY', 'INSECURE_COOKIE_CONFIGURATION', 'INSECURE_JWT_VERIFICATION', 'ERROR_INFORMATION_EXPOSURE', 'INSECURE_RANDOMNESS', 'DISABLED_TLS_VERIFICATION'
+    'NOSQL_INJECTION', 'HARDCODED_CREDENTIALS', 'WEAK_CRYPTOGRAPHY', 'INSECURE_COOKIE_CONFIGURATION', 'INSECURE_JWT_VERIFICATION', 'ERROR_INFORMATION_EXPOSURE', 'INSECURE_RANDOMNESS', 'DISABLED_TLS_VERIFICATION', 'PROTOTYPE_POLLUTION', 'REDOS', 'MASS_ASSIGNMENT', 'UNSAFE_DESERIALIZATION', 'UNRESTRICTED_FILE_UPLOAD'
   ]);
   assert.deepEqual(output.findings.map(({ sink, source }) => [sink, source]), [
     ['collection.findOne', 'request.body.filter'],
@@ -35,12 +35,13 @@ test('reports structured filters, computed keys and interpreted fields from veri
     file === 'filter.js' && output.findings[1].flow.nodeIds.includes(id)));
 });
 
-test('keeps fixed shapes with verified scalars and unrelated argument positions out of findings', () => {
+test('keeps fixed shapes and update payloads out of NoSQL findings while reporting Mass Assignment separately', () => {
   const output = scan('nosql-safe');
   assert.deepEqual(output, scan('nosql-safe'));
   assert.deepEqual(validateAnalyzerOutput(output), { valid: true, errors: [] });
   assert.equal(output.coverage.status, 'COMPLETE');
   assert.deepEqual(output.sinks.map(({ name }) => name),
     ['collection.findOne', 'model.updateOne', 'collection.findOne', 'model.find']);
-  assert.deepEqual(output.findings, []);
+  assert.deepEqual(output.findings.map(({ type, source, sink }) => [type, source, sink]),
+    [['MASS_ASSIGNMENT', 'request.body.update', 'model.updateOne']]);
 });

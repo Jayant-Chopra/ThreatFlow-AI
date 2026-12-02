@@ -3,6 +3,7 @@ const path = require('node:path');
 const test = require('node:test');
 const registryModule = require('../rules/ruleRegistry');
 const taintModule = require('../taint/taintAnalyzer');
+const parserModule = require('../parser');
 const { getImplementedRuleMetadata, IMPLEMENTED_RULE_IDS } = require('../rules/ruleMetadata');
 
 test('production scan uses one registry execution and one shared taint analysis', (t) => {
@@ -29,11 +30,13 @@ test('production scan uses one registry execution and one shared taint analysis'
     };
   });
   const taint = t.mock.method(taintModule, 'analyzeTaint');
+  const parse = t.mock.method(parserModule, 'parseDiscoveredFiles');
   const { analyzeProject } = require('../analyzer');
-  const output = analyzeProject(path.join(__dirname, 'fixtures', 'phase5-mixed-vulnerable'));
+  const output = analyzeProject(path.join(__dirname, 'fixtures', 'phase6-mixed-vulnerable'));
 
   assert.equal(factory.mock.callCount(), 1);
   assert.equal(registryRuns, 1);
+  assert.equal(parse.mock.callCount(), 1);
   assert.equal(taint.mock.callCount(), 1);
   assert.deepEqual(executions.map(({ id }) => id), IMPLEMENTED_RULE_IDS);
   const [{ context }] = executions;
@@ -41,6 +44,6 @@ test('production scan uses one registry execution and one shared taint analysis'
   assert.ok(Object.isFrozen(context));
   assert.deepEqual(output.coverage.enabledRuleIds, IMPLEMENTED_RULE_IDS);
   assert.deepEqual(output.findings.map(({ type }) => type), IMPLEMENTED_RULE_IDS);
-  assert.equal(output.findings.filter(({ flow }) => flow?.nodeIds.length >= 2).length, 8);
-  assert.equal(output.findings.filter(({ flow }) => flow === null).length, 7);
+  assert.equal(output.findings.filter(({ flow }) => flow?.nodeIds.length >= 2).length, 12);
+  assert.equal(output.findings.filter(({ flow }) => flow === null).length, 8);
 });

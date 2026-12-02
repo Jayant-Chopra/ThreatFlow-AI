@@ -11,12 +11,12 @@ function definition(overrides = {}) {
   return { id: 'SQL_INJECTION', detectionMethod: 'TAINT', requires: ['taintResult'], run: () => [], ...overrides };
 }
 
-test('defines all four registry strategies without enabling planned rules', () => {
+test('defines all four registry strategies with the authoritative metadata', () => {
   const rules = defineRules([
     definition(),
     definition({ id: 'INSECURE_RANDOMNESS', detectionMethod: 'PATTERN', requires: ['parsedFiles'] }),
     definition({ id: 'DISABLED_TLS_VERIFICATION', detectionMethod: 'CONFIGURATION', requires: [] }),
-    definition({ id: 'REDOS', detectionMethod: 'ADVANCED', requires: ['parsedFiles', 'taintResult'] })
+    definition({ id: 'UNRESTRICTED_FILE_UPLOAD', detectionMethod: 'ADVANCED', requires: ['parsedFiles', 'taintResult'] })
   ]);
   assert.deepEqual(rules.map(({ detectionMethod }) => detectionMethod), ['TAINT', 'PATTERN', 'CONFIGURATION', 'ADVANCED']);
   for (const rule of rules) {
@@ -27,7 +27,7 @@ test('defines all four registry strategies without enabling planned rules', () =
   assert.ok(getImplementedRuleMetadata(rules[0].id));
   assert.ok(getImplementedRuleMetadata(rules[1].id));
   assert.ok(getImplementedRuleMetadata(rules[2].id));
-  assert.equal(getImplementedRuleMetadata(rules[3].id), null);
+  assert.deepEqual(getImplementedRuleMetadata(rules[3].id), getRegisteredRuleMetadata(rules[3].id));
 });
 
 test('rejects malformed definitions and duplicate rule IDs', () => {

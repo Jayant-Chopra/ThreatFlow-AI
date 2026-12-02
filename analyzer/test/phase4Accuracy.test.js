@@ -27,7 +27,7 @@ test('evaluates the independently labeled Phase 4 cases using production analysi
         'throw new Error("Static fixture must never execute");'
       ].join('\n'));
       const output = analyzeProject(directory);
-      assert.deepEqual(output.coverage.enabledRuleIds, [...ruleIds, 'HARDCODED_CREDENTIALS', 'WEAK_CRYPTOGRAPHY', 'INSECURE_COOKIE_CONFIGURATION', 'INSECURE_JWT_VERIFICATION', 'ERROR_INFORMATION_EXPOSURE', 'INSECURE_RANDOMNESS', 'DISABLED_TLS_VERIFICATION'], id);
+      assert.deepEqual(output.coverage.enabledRuleIds, [...ruleIds, 'HARDCODED_CREDENTIALS', 'WEAK_CRYPTOGRAPHY', 'INSECURE_COOKIE_CONFIGURATION', 'INSECURE_JWT_VERIFICATION', 'ERROR_INFORMATION_EXPOSURE', 'INSECURE_RANDOMNESS', 'DISABLED_TLS_VERIFICATION', 'PROTOTYPE_POLLUTION', 'REDOS', 'MASS_ASSIGNMENT', 'UNSAFE_DESERIALIZATION', 'UNRESTRICTED_FILE_UPLOAD'], id);
       assert.deepEqual(validateAnalyzerOutput(output), { valid: true, errors: [] }, id);
       const matching = output.findings.filter(({ type }) => type === rule);
       const otherRules = output.findings.filter(({ type }) => type !== rule).map(({ type }) => type);

@@ -1,9 +1,11 @@
 const traverse = require('@babel/traverse').default;
 const { VISITOR_KEYS } = require('@babel/types');
+const { identifyPrototypeWrite } = require('./prototypeWrites');
 const { addSafety, commonSafety, getGuardFacts, getHtmlTextTemplateFact, getSafetyTransform } = require('./safetyFacts');
 
 const UNKNOWN_KEY = Symbol('computed property');
 const QUERY_KEY_INPUT = Symbol('query key provenance');
+const RECORD_FIELD_INPUT = Symbol('record field provenance');
 const INTERPRETED_QUERY_KEYS = new Set(['$where', '$regex', '$expr']);
 const EMPTY = { refs: new Map(), objects: [] };
 const STRING_OPERATIONS = new Set(['STRING_CONCATENATION', 'TEMPLATE_LITERAL']);
@@ -113,7 +115,7 @@ function analyzeLocalFlow(parsedFiles, {
       if (!seen.has(object)) {
         seen.add(object);
         for (const [key, field] of state.objects.get(object) ?? []) {
-          if (key !== QUERY_KEY_INPUT) {
+          if (key !== QUERY_KEY_INPUT && key !== RECORD_FIELD_INPUT) {
             fields.push(flatten(field, state, seen));
           }
         }
@@ -135,8 +137,25 @@ function analyzeLocalFlow(parsedFiles, {
       }
       visited.set(object, interpreted);
       for (const [key, field] of state.objects.get(object) ?? []) {
+        if (key === RECORD_FIELD_INPUT) continue;
         inputs.push(queryRisk(field, state,
           interpreted || key === QUERY_KEY_INPUT || key === UNKNOWN_KEY || INTERPRETED_QUERY_KEYS.has(key), visited));
+      }
+    }
+    return merge(inputs);
+  }
+
+  function recordFields(value, state, update = false) {
+    const scalar = value.safety?.some(({ context }) => context === 'nosql-scalar');
+    const inputs = [{ ...value, refs: scalar ? new Map() : value.refs, objects: [] }];
+    for (const object of value.objects) {
+      const fields = state.objects.get(object);
+      if (!fields) continue;
+      inputs.push(fields.get(RECORD_FIELD_INPUT) ?? EMPTY);
+      if (update) {
+        for (const operator of ['$set', '$setOnInsert']) {
+          if (fields.has(operator)) inputs.push(recordFields(fields.get(operator), state));
+        }
       }
     }
     return merge(inputs);
@@ -171,7 +190,7 @@ function analyzeLocalFlow(parsedFiles, {
       }
       if (key === UNKNOWN_KEY) {
         for (const [fieldKey, field] of fields) {
-          if (fieldKey !== QUERY_KEY_INPUT) {
+          if (fieldKey !== QUERY_KEY_INPUT && fieldKey !== RECORD_FIELD_INPUT) {
             choices.push(field);
           }
         }
@@ -229,7 +248,7 @@ function analyzeLocalFlow(parsedFiles, {
       const fields = new Map(state.objects.get(id));
       state.objects.set(id, fields);
       for (const [key, field] of fields) {
-        if (key === QUERY_KEY_INPUT) {
+        if (key === QUERY_KEY_INPUT || key === RECORD_FIELD_INPUT) {
           continue;
         }
         const label = propertyLabel(name, key);
@@ -291,6 +310,7 @@ function analyzeLocalFlow(parsedFiles, {
         const fields = new Map(old);
         if (key === UNKNOWN_KEY) {
           fields.set(QUERY_KEY_INPUT, merge([old.get(QUERY_KEY_INPUT) ?? EMPTY, flatten(keyValue, state)]));
+          fields.set(RECORD_FIELD_INPUT, merge([old.get(RECORD_FIELD_INPUT) ?? EMPTY, flatten(keyValue, state)]));
         }
         const owner = labels.get(id);
         const label = owner ? propertyLabel(owner.name, key) : null;
@@ -319,6 +339,7 @@ function analyzeLocalFlow(parsedFiles, {
         fields.set(UNKNOWN_KEY, merge([fields.get(UNKNOWN_KEY) ?? EMPTY, spread]));
         if (element.parentPath.isObjectExpression()) {
           fields.set(QUERY_KEY_INPUT, merge([fields.get(QUERY_KEY_INPUT) ?? EMPTY, queryRisk(input, state)]));
+          fields.set(RECORD_FIELD_INPUT, merge([fields.get(RECORD_FIELD_INPUT) ?? EMPTY, recordFields(input, state)]));
         }
       } else if (path.isArrayExpression()) {
         fields.set(String(index), { ...visit(element, state), site: element.node });
@@ -328,6 +349,7 @@ function analyzeLocalFlow(parsedFiles, {
         const value = visit(element.get('value'), state);
         if (key === UNKNOWN_KEY) {
           fields.set(QUERY_KEY_INPUT, merge([fields.get(QUERY_KEY_INPUT) ?? EMPTY, flatten(keyValue, state)]));
+          fields.set(RECORD_FIELD_INPUT, merge([fields.get(RECORD_FIELD_INPUT) ?? EMPTY, flatten(keyValue, state)]));
         }
         fields.set(key, { ...(key === UNKNOWN_KEY ? merge([fields.get(key) ?? EMPTY, value]) : value), site: element.node });
       }
@@ -398,6 +420,7 @@ function analyzeLocalFlow(parsedFiles, {
           left.isIdentifier() ? readIdentifier(left, state, true) : visit(left, state);
       const kind = path.node.operator === '+=' ? 'STRING_CONCATENATION' : expressionKind(right.node);
       const next = visit(right, state);
+      inspectPrototypeWrite(path, state);
       const value = path.node.operator === '=' ? next :
         merge([prior, next], STRING_OPERATIONS.has(kind) ? kind : 'EXPRESSION');
       assign(left, value, state, 'ASSIGNMENT', kind, undefined, member);
@@ -506,10 +529,12 @@ function analyzeLocalFlow(parsedFiles, {
       const args = path.get('arguments');
       const called = path.isOptionalCallExpression() ? fork(state) : state;
       const values = args.map((argument) => visit(argument, called));
-      inspectSink(path, args, (input) =>
+      const write = identifyPrototypeWrite(path);
+      inspectSink(path, write?.inputs ?? args, (input) =>
         descriptors.get(input.node) ?? describe(EMPTY, called, expressionKind(input.node)), {
         isObject: (index) => Boolean(values[index]?.objects.length && !values[index].refs.size),
         describeQueryRisk: (index) => describe(queryRisk(values[index], called), called, 'EXPRESSION'),
+        describeRecordFields: (index) => describe(recordFields(values[index], called, index === 1), called, 'EXPRESSION'),
         describeProperty(index, key) {
           const value = values[index];
           if (!value?.objects.some((id) => called.objects.get(id)?.has(key))) {
@@ -552,6 +577,14 @@ function analyzeLocalFlow(parsedFiles, {
       onExpression(state.frame.file, path.node, descriptor);
     }
     return value;
+  }
+
+  function inspectPrototypeWrite(path, state) {
+    const write = identifyPrototypeWrite(path);
+    if (write) {
+      inspectSink(path, write.inputs, (input) =>
+        descriptors.get(input.node) ?? describe(EMPTY, state, expressionKind(input.node)), {});
+    }
   }
 
   function invoke(call, values, state) {

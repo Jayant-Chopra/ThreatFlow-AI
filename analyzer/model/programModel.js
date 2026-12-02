@@ -8,6 +8,7 @@ const { collectJwtVerification } = require('./jwtVerification');
 const { collectErrorExposure } = require('./errorExposure');
 const { collectRandomnessUsage } = require('./randomnessUsage');
 const { collectTlsConfiguration } = require('./tlsVerification');
+const { collectUploadConfiguration } = require('./uploadConfiguration');
 const { FUNCTION_OWNERSHIP_TYPES } = require('../contracts/relationshipTypes');
 const { serializeAnalyzerOutput } = require('../output/serializeAnalyzerOutput');
 const { collectCredentialEvidence, createEvidenceRedactor } = require('../output/safeEvidence');
@@ -180,11 +181,22 @@ function buildProgramModel(parsedFiles, project = { name: 'unknown', path: '' })
   modelContext.jwtVerificationSites = jwt.sites;
   modelContext.errorExposureSites = errors.sites;
   modelContext.tlsConfigurationSites = tls.sites;
+  modelContext.uploadConfigurationSites = collectUploadConfiguration(parsedFiles, routesByNode, getApiProvenance);
   modelContext.randomnessSites = collectRandomnessUsage(parsedFiles, requests, programModel.routes,
     getApiProvenance, functionIdsByBinding, functionIdsByNode);
   for (const parsedFile of parsedFiles) {
     const getOrigin = (node) => getApiProvenance(parsedFile.file, node);
-    const sinks = extractSinks(parsedFile, programModel.sinks.length + 1, { getOrigin, requests });
+    const regexIssues = new Set();
+    const sinks = extractSinks(parsedFile, programModel.sinks.length + 1, {
+      getOrigin, requests, onRegexIssue: (issue) => regexIssues.add(issue)
+    });
+    for (const issue of regexIssues) {
+      programModel.diagnostics.push({
+        file: parsedFile.file, code: 'RULE_INCOMPLETE', message: issue === 'limit'
+          ? 'Regular expression structure analysis reached a size or nesting limit.'
+          : 'Regular expression structure analysis encountered a malformed static pattern.'
+      });
+    }
     programModel.sinks.push(...sinks);
     for (const sink of sinks) {
       const { node, functionNode, signature } = getSinkContext(sink);
@@ -309,7 +321,7 @@ function buildProgramModel(parsedFiles, project = { name: 'unknown', path: '' })
         });
       }
     },
-    inspectSink(nodePath, args, describeInput, { isObject, describeProperty, describeQueryRisk }) {
+    inspectSink(nodePath, args, describeInput, { isObject, describeProperty, describeQueryRisk, describeRecordFields }) {
       const sink = sinkByNode.get(nodePath.node);
       if (!sink) {
         return;
@@ -332,6 +344,9 @@ function buildProgramModel(parsedFiles, project = { name: 'unknown', path: '' })
         }
         const earlier = previous?.roleInputs?.find((entry) => entry.index === role.index &&
           entry.role === role.role && JSON.stringify(entry.propertyPath) === JSON.stringify(role.propertyPath));
+        if (role.role === 'record-fields') {
+          return [{ ...role, expression: mergeDescriptors(earlier?.expression, describeRecordFields(role.index)) }];
+        }
         const expression = role.propertyPath.length === 0
           ? (signature.type === 'HTTP_REQUEST'
             ? mergeDescriptors(earlier?.expression, incoming[role.index]) : argumentsDetails[role.index])

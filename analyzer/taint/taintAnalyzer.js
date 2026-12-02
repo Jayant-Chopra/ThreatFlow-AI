@@ -163,7 +163,8 @@ function analyzeTaint(programModel) {
       ['spawn', 'spawnSync'].includes(signature.method) &&
       signature.roles.some(({ role }) => role === 'executable-arguments');
     const verifiesDestination = signature?.htmlContext === 'explicit-html' ||
-      ['DATABASE', 'COMMAND_EXECUTION', 'DANGEROUS_CODE_EXECUTION', 'HTTP_REQUEST', 'DOCUMENT_DATABASE'].includes(sink.type);
+      ['DATABASE', 'COMMAND_EXECUTION', 'DANGEROUS_CODE_EXECUTION', 'HTTP_REQUEST', 'DOCUMENT_DATABASE',
+        'REGEX_EVALUATION', 'DESERIALIZATION'].includes(sink.type);
     if (unresolvedShell || (verifiesDestination &&
         (roles ?? argumentsTaint).some(({ unknownReturn, queryRisk }) => unknownReturn || queryRisk?.unknownReturn))) {
       unresolvedFiles.add(sink.file);

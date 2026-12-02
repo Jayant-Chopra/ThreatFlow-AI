@@ -189,9 +189,10 @@ test('resolves MongoDB and Mongoose receivers and restricts NoSQL detection to t
   assert.deepEqual(sinks.map(({ signature }) => [signature.api.module, signature.api.instance]),
     [['mongodb', 'mongo-collection'], ['mongoose', 'mongoose-model']]);
   assert.deepEqual(sinks[1].signature.roles.map(({ role, index }) => [role, index]),
-    [['query-filter', 0], ['update-document', 1]]);
+    [['query-filter', 0], ['record-fields', 1]]);
   assert.equal(sinks[0].taint.isTainted, true);
-  assert.equal(sinks[1].taint.isTainted, false);
+  assert.deepEqual(sinks[1].taint.roles.map(({ role, isTainted }) => [role, isTainted]),
+    [['query-filter', false], ['record-fields', true]]);
   assert.deepEqual(output.findings.map(({ type, source }) => [type, source]),
     [['NOSQL_INJECTION', 'req.body.filter']]);
 });

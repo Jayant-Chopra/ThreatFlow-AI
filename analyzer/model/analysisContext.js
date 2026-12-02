@@ -84,6 +84,7 @@ function createAnalysisContext(inputs) {
     jwtVerificationSites: snapshot(modelContext?.jwtVerificationSites ?? []),
     errorExposureSites: snapshot(modelContext?.errorExposureSites ?? []),
     tlsConfigurationSites: snapshot(modelContext?.tlsConfigurationSites ?? []),
+    uploadConfigurationSites: snapshot(modelContext?.uploadConfigurationSites ?? []),
     randomnessSites: snapshot(modelContext?.randomnessSites ?? []),
     getEntity: (id) => entities.get(id) ?? null,
     getSinkTaint: (id) => sinks.get(id) ?? null,

@@ -53,7 +53,12 @@ test('exposes shared metadata only for implemented production rules', () => {
     ['INSECURE_JWT_VERIFICATION', 'CWE-347'],
     ['ERROR_INFORMATION_EXPOSURE', 'CWE-209'],
     ['INSECURE_RANDOMNESS', 'CWE-338'],
-    ['DISABLED_TLS_VERIFICATION', 'CWE-295']
+    ['DISABLED_TLS_VERIFICATION', 'CWE-295'],
+    ['PROTOTYPE_POLLUTION', 'CWE-1321'],
+    ['REDOS', 'CWE-1333'],
+    ['MASS_ASSIGNMENT', 'CWE-915'],
+    ['UNSAFE_DESERIALIZATION', 'CWE-502'],
+    ['UNRESTRICTED_FILE_UPLOAD', 'CWE-434']
   ];
   assert.deepEqual(IMPLEMENTED_RULE_IDS, expected.map(([type]) => type));
   for (const [type, cwe] of expected) {
@@ -65,12 +70,14 @@ test('exposes shared metadata only for implemented production rules', () => {
     } else {
       const pattern = ['HARDCODED_CREDENTIALS', 'WEAK_CRYPTOGRAPHY', 'INSECURE_JWT_VERIFICATION',
         'ERROR_INFORMATION_EXPOSURE', 'INSECURE_RANDOMNESS'].includes(type);
-      const strategy = type === 'DISABLED_TLS_VERIFICATION' ? 'CONFIGURATION' : pattern ? 'PATTERN' : 'TAINT';
+      const advanced = ['PROTOTYPE_POLLUTION', 'REDOS', 'MASS_ASSIGNMENT', 'UNSAFE_DESERIALIZATION',
+        'UNRESTRICTED_FILE_UPLOAD'].includes(type);
+      const strategy = advanced ? 'ADVANCED' :
+        type === 'DISABLED_TLS_VERIFICATION' ? 'CONFIGURATION' : pattern ? 'PATTERN' : 'TAINT';
       assert.equal(metadata.detectionMethod, strategy);
       assert.deepEqual(metadata.cweIds, [cwe]);
     }
   }
-  assert.equal(getImplementedRuleMetadata('PROTOTYPE_POLLUTION'), null);
   assert.equal(getImplementedRuleMetadata('UNKNOWN'), null);
 });
 
@@ -95,6 +102,6 @@ test('resolves only approved local severities and gives valid registry severity 
   assert.equal(getRegisteredRuleMetadata(nosql.type, [nosql]).severity, 'HIGH');
   assert.equal(getRegisteredRuleMetadata(nosql.type, [{ ...nosql, severity: 'MEDIUM' }]).severity, 'MEDIUM');
   assert.throws(() => getRegisteredRuleMetadata(nosql.type, [{ ...nosql, severity: null }]), /Invalid shared rule registry/);
-  const { severity: ignored, ...withoutSeverity } = getRegisteredRuleMetadata('REDOS');
+  const { severity: ignored, ...withoutSeverity } = getRegisteredRuleMetadata('SQL_INJECTION');
   assert.equal(Object.hasOwn(getRegisteredRuleMetadata(withoutSeverity.type, [withoutSeverity]), 'severity'), false);
 });

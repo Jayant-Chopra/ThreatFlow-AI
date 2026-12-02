@@ -1,0 +1,546 @@
+{
+  "schemaVersion": "2.0",
+  "project": {
+    "name": "phase6-mixed-safe"
+  },
+  "files": [
+    {
+      "path": "advanced.js",
+      "language": "JavaScript",
+      "status": "PARSED"
+    },
+    {
+      "path": "app.js",
+      "language": "JavaScript",
+      "status": "PARSED"
+    }
+  ],
+  "routes": [
+    {
+      "id": "route_001",
+      "method": "POST",
+      "path": "/advanced",
+      "file": "advanced.js",
+      "line": 6,
+      "handler": null
+    },
+    {
+      "id": "route_002",
+      "method": "POST",
+      "path": "/receive",
+      "file": "advanced.js",
+      "line": 14,
+      "handler": null
+    },
+    {
+      "id": "route_003",
+      "method": "POST",
+      "path": "/login",
+      "file": "app.js",
+      "line": 14,
+      "handler": null
+    },
+    {
+      "id": "route_004",
+      "method": "GET",
+      "path": "/display",
+      "file": "app.js",
+      "line": 31,
+      "handler": null
+    }
+  ],
+  "functions": [
+    {
+      "id": "func_001",
+      "name": null,
+      "file": "advanced.js",
+      "line": 6
+    },
+    {
+      "id": "func_002",
+      "name": "fileFilter",
+      "file": "advanced.js",
+      "line": 14
+    },
+    {
+      "id": "func_003",
+      "name": null,
+      "file": "advanced.js",
+      "line": 15
+    },
+    {
+      "id": "func_004",
+      "name": null,
+      "file": "app.js",
+      "line": 14
+    },
+    {
+      "id": "func_005",
+      "name": null,
+      "file": "app.js",
+      "line": 31
+    },
+    {
+      "id": "func_006",
+      "name": null,
+      "file": "app.js",
+      "line": 34
+    }
+  ],
+  "sources": [
+    {
+      "id": "source_001",
+      "type": "HTTP_INPUT",
+      "expression": "request.body.field",
+      "file": "advanced.js",
+      "line": 8,
+      "functionId": "func_001"
+    },
+    {
+      "id": "source_002",
+      "type": "HTTP_INPUT",
+      "expression": "request.body.text",
+      "file": "advanced.js",
+      "line": 9,
+      "functionId": "func_001"
+    },
+    {
+      "id": "source_003",
+      "type": "HTTP_INPUT",
+      "expression": "request.body.label",
+      "file": "advanced.js",
+      "line": 10,
+      "functionId": "func_001"
+    },
+    {
+      "id": "source_004",
+      "type": "HTTP_INPUT",
+      "expression": "request.body.document",
+      "file": "advanced.js",
+      "line": 11,
+      "functionId": "func_001"
+    },
+    {
+      "id": "source_005",
+      "type": "HTTP_INPUT",
+      "expression": "request.query.label",
+      "file": "app.js",
+      "line": 15,
+      "functionId": "func_004"
+    },
+    {
+      "id": "source_006",
+      "type": "HTTP_INPUT",
+      "expression": "request.query.destination",
+      "file": "app.js",
+      "line": 23,
+      "functionId": "func_004"
+    },
+    {
+      "id": "source_007",
+      "type": "HTTP_INPUT",
+      "expression": "request.headers.authorization",
+      "file": "app.js",
+      "line": 25,
+      "functionId": "func_004"
+    },
+    {
+      "id": "source_008",
+      "type": "HTTP_INPUT",
+      "expression": "request.query.message",
+      "file": "app.js",
+      "line": 32,
+      "functionId": "func_005"
+    }
+  ],
+  "sinks": [
+    {
+      "id": "sink_001",
+      "type": "DOCUMENT_DATABASE",
+      "name": "Model.updateOne",
+      "file": "advanced.js",
+      "line": 10,
+      "functionId": "func_001"
+    },
+    {
+      "id": "sink_002",
+      "type": "HTTP_REQUEST",
+      "name": "https.get",
+      "file": "app.js",
+      "line": 13,
+      "functionId": null
+    },
+    {
+      "id": "sink_003",
+      "type": "DATABASE",
+      "name": "database.execute",
+      "file": "app.js",
+      "line": 16,
+      "functionId": "func_004"
+    },
+    {
+      "id": "sink_004",
+      "type": "COMMAND_EXECUTION",
+      "name": "spawn",
+      "file": "app.js",
+      "line": 17,
+      "functionId": "func_004"
+    },
+    {
+      "id": "sink_005",
+      "type": "HTTP_REQUEST",
+      "name": "fetch",
+      "file": "app.js",
+      "line": 18,
+      "functionId": "func_004"
+    },
+    {
+      "id": "sink_006",
+      "type": "FILESYSTEM",
+      "name": "readFile",
+      "file": "app.js",
+      "line": 19,
+      "functionId": "func_004"
+    },
+    {
+      "id": "sink_007",
+      "type": "DANGEROUS_CODE_EXECUTION",
+      "name": "eval",
+      "file": "app.js",
+      "line": 20,
+      "functionId": "func_004"
+    },
+    {
+      "id": "sink_008",
+      "type": "DOCUMENT_DATABASE",
+      "name": "records.findOne",
+      "file": "app.js",
+      "line": 22,
+      "functionId": "func_004"
+    },
+    {
+      "id": "sink_009",
+      "type": "HTTP_REDIRECT",
+      "name": "response.redirect",
+      "file": "app.js",
+      "line": 24,
+      "functionId": "func_004"
+    },
+    {
+      "id": "sink_010",
+      "type": "HTML_RESPONSE",
+      "name": "send",
+      "file": "app.js",
+      "line": 32,
+      "functionId": "func_005"
+    }
+  ],
+  "variables": [
+    {
+      "id": "var_001",
+      "name": "app",
+      "file": "advanced.js",
+      "line": 1
+    },
+    {
+      "id": "var_002",
+      "name": "multer",
+      "file": "advanced.js",
+      "line": 2
+    },
+    {
+      "id": "var_003",
+      "name": "yaml",
+      "file": "advanced.js",
+      "line": 3
+    },
+    {
+      "id": "var_004",
+      "name": "Model",
+      "file": "advanced.js",
+      "line": 4
+    },
+    {
+      "id": "var_005",
+      "name": "record",
+      "file": "advanced.js",
+      "line": 7
+    },
+    {
+      "id": "var_006",
+      "name": "express",
+      "file": "app.js",
+      "line": 1
+    },
+    {
+      "id": "var_007",
+      "name": "database",
+      "file": "app.js",
+      "line": 2
+    },
+    {
+      "id": "var_008",
+      "name": "spawn",
+      "file": "app.js",
+      "line": 3
+    },
+    {
+      "id": "var_009",
+      "name": "readFile",
+      "file": "app.js",
+      "line": 4
+    },
+    {
+      "id": "var_010",
+      "name": "records",
+      "file": "app.js",
+      "line": 5
+    },
+    {
+      "id": "var_011",
+      "name": "escapeHtml",
+      "file": "app.js",
+      "line": 6
+    },
+    {
+      "id": "var_012",
+      "name": "jwt",
+      "file": "app.js",
+      "line": 7
+    },
+    {
+      "id": "var_013",
+      "name": "randomBytes",
+      "file": "app.js",
+      "line": 8
+    },
+    {
+      "id": "var_014",
+      "name": "createHmac",
+      "file": "app.js",
+      "line": 8
+    },
+    {
+      "id": "var_015",
+      "name": "https",
+      "file": "app.js",
+      "line": 9
+    },
+    {
+      "id": "var_016",
+      "name": "app",
+      "file": "app.js",
+      "line": 11
+    },
+    {
+      "id": "var_017",
+      "name": "apiKey",
+      "file": "app.js",
+      "line": 12
+    },
+    {
+      "id": "var_018",
+      "name": "options",
+      "file": "app.js",
+      "line": 15
+    },
+    {
+      "id": "var_019",
+      "name": "label",
+      "file": "app.js",
+      "line": 21
+    },
+    {
+      "id": "var_020",
+      "name": "destination",
+      "file": "app.js",
+      "line": 23
+    },
+    {
+      "id": "var_021",
+      "name": "sessionId",
+      "file": "app.js",
+      "line": 27
+    },
+    {
+      "id": "var_022",
+      "name": "options.label",
+      "file": "app.js",
+      "line": 15
+    }
+  ],
+  "relationships": [
+    {
+      "from": "source_005",
+      "to": "var_022",
+      "type": "ASSIGNMENT"
+    },
+    {
+      "from": "var_022",
+      "to": "var_019",
+      "type": "VARIABLE_TO_VARIABLE"
+    },
+    {
+      "from": "var_019",
+      "to": "sink_008",
+      "type": "DATA_FLOW"
+    },
+    {
+      "from": "source_006",
+      "to": "var_020",
+      "type": "ASSIGNMENT"
+    },
+    {
+      "from": "var_020",
+      "to": "sink_009",
+      "type": "DATA_FLOW"
+    },
+    {
+      "from": "source_008",
+      "to": "sink_010",
+      "type": "DATA_FLOW"
+    },
+    {
+      "from": "route_001",
+      "to": "func_001",
+      "type": "ROUTE_TO_FUNCTION"
+    },
+    {
+      "from": "route_002",
+      "to": "func_003",
+      "type": "ROUTE_TO_FUNCTION"
+    },
+    {
+      "from": "route_003",
+      "to": "func_004",
+      "type": "ROUTE_TO_FUNCTION"
+    },
+    {
+      "from": "route_004",
+      "to": "func_005",
+      "type": "ROUTE_TO_FUNCTION"
+    },
+    {
+      "from": "func_001",
+      "to": "source_001",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_001",
+      "to": "source_002",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_001",
+      "to": "source_003",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_001",
+      "to": "source_004",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_004",
+      "to": "source_005",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_004",
+      "to": "source_006",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_004",
+      "to": "source_007",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_005",
+      "to": "source_008",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_001",
+      "to": "sink_001",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_004",
+      "to": "sink_003",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_004",
+      "to": "sink_004",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_004",
+      "to": "sink_005",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_004",
+      "to": "sink_006",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_004",
+      "to": "sink_007",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_004",
+      "to": "sink_008",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_004",
+      "to": "sink_009",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_005",
+      "to": "sink_010",
+      "type": "FUNCTION_TO_SINK"
+    }
+  ],
+  "findings": [],
+  "diagnostics": [],
+  "coverage": {
+    "status": "COMPLETE",
+    "enabledRuleIds": [
+      "SQL_INJECTION",
+      "COMMAND_INJECTION",
+      "CODE_EXECUTION",
+      "OPEN_REDIRECT",
+      "PATH_TRAVERSAL",
+      "SSRF",
+      "XSS",
+      "NOSQL_INJECTION",
+      "HARDCODED_CREDENTIALS",
+      "WEAK_CRYPTOGRAPHY",
+      "INSECURE_COOKIE_CONFIGURATION",
+      "INSECURE_JWT_VERIFICATION",
+      "ERROR_INFORMATION_EXPOSURE",
+      "INSECURE_RANDOMNESS",
+      "DISABLED_TLS_VERIFICATION",
+      "PROTOTYPE_POLLUTION",
+      "REDOS",
+      "MASS_ASSIGNMENT",
+      "UNSAFE_DESERIALIZATION",
+      "UNRESTRICTED_FILE_UPLOAD"
+    ]
+  },
+  "summary": {
+    "filesAnalyzed": 2,
+    "routesFound": 4,
+    "functionsFound": 6,
+    "sourcesFound": 8,
+    "sinksFound": 10,
+    "variablesFound": 22,
+    "relationshipsFound": 27,
+    "findingsFound": 0
+  }
+}
