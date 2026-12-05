@@ -1,0 +1,140 @@
+{
+  "status": "ready",
+  "purpose": "explanation",
+  "coverage": {
+    "status": "COMPLETE",
+    "enabledRuleIds": [
+      "SQL_INJECTION",
+      "COMMAND_INJECTION",
+      "CODE_EXECUTION",
+      "OPEN_REDIRECT",
+      "PATH_TRAVERSAL",
+      "SSRF",
+      "XSS",
+      "NOSQL_INJECTION",
+      "HARDCODED_CREDENTIALS",
+      "WEAK_CRYPTOGRAPHY",
+      "INSECURE_COOKIE_CONFIGURATION",
+      "INSECURE_JWT_VERIFICATION",
+      "ERROR_INFORMATION_EXPOSURE",
+      "INSECURE_RANDOMNESS",
+      "DISABLED_TLS_VERIFICATION",
+      "PROTOTYPE_POLLUTION",
+      "REDOS",
+      "MASS_ASSIGNMENT",
+      "UNSAFE_DESERIALIZATION",
+      "UNRESTRICTED_FILE_UPLOAD"
+    ]
+  },
+  "diagnostics": [],
+  "diagnosticKinds": [],
+  "limitations": [
+    "Coverage describes supported analysis. Zero findings does not establish security.",
+    "Unsupported patterns and unresolved runtime conditions can remain even with COMPLETE coverage.",
+    "Findings describe static evidence. Runtime exploitability was not verified."
+  ],
+  "summary": {
+    "filesAnalyzed": 1,
+    "routesFound": 3,
+    "functionsFound": 2,
+    "sourcesFound": 0,
+    "sinksFound": 0,
+    "variablesFound": 6,
+    "relationshipsFound": 3,
+    "findingsFound": 3
+  },
+  "severityCounts": {
+    "CRITICAL": 0,
+    "HIGH": 3,
+    "MEDIUM": 0,
+    "LOW": 0
+  },
+  "omittedFindingCount": 0,
+  "findings": [
+    {
+      "facts": {
+        "finding": {
+          "id": "finding_001",
+          "type": "UNRESTRICTED_FILE_UPLOAD",
+          "severity": "HIGH",
+          "title": "Potential Unrestricted File Upload",
+          "confidence": "MEDIUM",
+          "cweIds": [
+            "CWE-434"
+          ],
+          "detectionMethod": "ADVANCED",
+          "file": "app.js",
+          "line": 7,
+          "source": null,
+          "sink": null,
+          "route": "POST /documents",
+          "routeIds": [
+            "route_001"
+          ],
+          "flow": null,
+          "evidence": "Multer configuration at line 5 uses default acceptance and writes accepted uploads to disk before downstream handlers. Visible size or count limits do not restrict accepted file types."
+        },
+        "source": null,
+        "sourceTrust": null,
+        "sourceCategory": null,
+        "sink": null,
+        "function": null,
+        "sourceFunction": null,
+        "routes": [
+          {
+            "id": "route_001",
+            "method": "POST",
+            "path": "/documents",
+            "file": "app.js",
+            "line": 7,
+            "handler": "done"
+          }
+        ],
+        "flowRelationships": null,
+        "modeledInputRoles": [],
+        "apiProvenance": null
+      },
+      "ruleKnowledge": {
+        "supportedCondition": "A verified route registers permissive Multer disk storage.",
+        "supportedScope": "Models supported route registrations, acceptance callbacks and storage configuration."
+      },
+      "uncertainty": {
+        "runtimeConditions": "Deployment, downstream handling and storage policy affect impact.",
+        "notEstablished": "An actual upload, public access, or executable handling.",
+        "optionalEvidenceMissing": false
+      },
+      "evidenceSupport": {
+        "kind": "standalone",
+        "relationshipStatus": "not-applicable",
+        "graphPathStatus": "not-applicable",
+        "primary": {
+          "status": "available",
+          "evidenceId": "evidence_1_7_24_7_31"
+        },
+        "steps": []
+      },
+      "evidenceIds": [
+        "evidence_1_7_24_7_31",
+        "evidence_1_7_1_7_9"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "evidence_1_7_24_7_31",
+      "file": "app.js",
+      "startLine": 7,
+      "endLine": 7,
+      "content": "uploads",
+      "redacted": false
+    },
+    {
+      "id": "evidence_1_7_1_7_9",
+      "file": "app.js",
+      "startLine": 7,
+      "endLine": 7,
+      "content": "app.post",
+      "redacted": false
+    }
+  ]
+}

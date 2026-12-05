@@ -81,8 +81,10 @@ function extractVariables(parsedFile, startIndex = 1) {
     const context = getVariableContext(variable);
     context.binding = binding;
     if (isDeclaration) {
+      if (context.declarationNodes.length === 0) {
+        variable.line = location.loc?.start.line ?? variable.line;
+      }
       context.declarationNodes.push(location);
-      variable.line = location.loc?.start.line ?? variable.line;
     } else {
       context.assignmentNodes.push(location);
     }
@@ -150,6 +152,7 @@ function extractVariablesFromParsedFiles(parsedFiles) {
 }
 
 module.exports = {
+  formatVariableId,
   extractVariables,
   extractVariablesFromParsedFiles,
   getVariableContext

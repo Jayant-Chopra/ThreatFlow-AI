@@ -1,0 +1,255 @@
+{
+  "status": "ready",
+  "purpose": "explanation",
+  "coverage": {
+    "status": "COMPLETE",
+    "enabledRuleIds": [
+      "SQL_INJECTION",
+      "COMMAND_INJECTION",
+      "CODE_EXECUTION",
+      "OPEN_REDIRECT",
+      "PATH_TRAVERSAL",
+      "SSRF",
+      "XSS",
+      "NOSQL_INJECTION",
+      "HARDCODED_CREDENTIALS",
+      "WEAK_CRYPTOGRAPHY",
+      "INSECURE_COOKIE_CONFIGURATION",
+      "INSECURE_JWT_VERIFICATION",
+      "ERROR_INFORMATION_EXPOSURE",
+      "INSECURE_RANDOMNESS",
+      "DISABLED_TLS_VERIFICATION",
+      "PROTOTYPE_POLLUTION",
+      "REDOS",
+      "MASS_ASSIGNMENT",
+      "UNSAFE_DESERIALIZATION",
+      "UNRESTRICTED_FILE_UPLOAD"
+    ]
+  },
+  "diagnostics": [],
+  "diagnosticKinds": [],
+  "limitations": [
+    "Coverage describes supported analysis. Zero findings does not establish security.",
+    "Unsupported patterns and unresolved runtime conditions can remain even with COMPLETE coverage.",
+    "Findings describe static evidence. Runtime exploitability was not verified."
+  ],
+  "summary": {
+    "filesAnalyzed": 5,
+    "routesFound": 5,
+    "functionsFound": 7,
+    "sourcesFound": 13,
+    "sinksFound": 13,
+    "variablesFound": 25,
+    "relationshipsFound": 46,
+    "findingsFound": 20
+  },
+  "severityCounts": {
+    "CRITICAL": 0,
+    "HIGH": 13,
+    "MEDIUM": 7,
+    "LOW": 0
+  },
+  "omittedFindingCount": 0,
+  "findings": [
+    {
+      "facts": {
+        "finding": {
+          "id": "finding_001",
+          "type": "SQL_INJECTION",
+          "severity": "HIGH",
+          "title": "Potential SQL Injection",
+          "confidence": "MEDIUM",
+          "cweIds": [
+            "CWE-89"
+          ],
+          "detectionMethod": "TAINT",
+          "file": "controllers.js",
+          "line": 9,
+          "source": "request.query.lookup",
+          "sink": "database.query",
+          "route": "GET /search",
+          "routeIds": [
+            "route_003"
+          ],
+          "flow": {
+            "sourceId": "source_005",
+            "sinkId": "sink_005",
+            "nodeIds": [
+              "source_005",
+              "var_016",
+              "sink_005"
+            ]
+          },
+          "evidence": "Tainted HTTP input reaches a database query through string concatenation."
+        },
+        "source": {
+          "id": "source_005",
+          "type": "HTTP_INPUT",
+          "expression": "request.query.lookup",
+          "file": "controllers.js",
+          "line": 8,
+          "functionId": "func_003"
+        },
+        "sourceTrust": "express",
+        "sourceCategory": "query",
+        "sink": {
+          "id": "sink_005",
+          "type": "DATABASE",
+          "name": "database.query",
+          "file": "controllers.js",
+          "line": 9,
+          "functionId": "func_003"
+        },
+        "function": {
+          "id": "func_003",
+          "name": "search",
+          "file": "controllers.js",
+          "line": 7
+        },
+        "sourceFunction": {
+          "id": "func_003",
+          "name": "search",
+          "file": "controllers.js",
+          "line": 7
+        },
+        "routes": [
+          {
+            "id": "route_003",
+            "method": "GET",
+            "path": "/search",
+            "file": "app.js",
+            "line": 4,
+            "handler": "search"
+          }
+        ],
+        "flowRelationships": [
+          {
+            "from": "source_005",
+            "to": "var_016",
+            "type": "ASSIGNMENT"
+          },
+          {
+            "from": "var_016",
+            "to": "sink_005",
+            "type": "DATA_FLOW"
+          }
+        ],
+        "modeledInputRoles": [
+          {
+            "name": "query-text",
+            "argumentIndex": 0,
+            "propertyPath": []
+          }
+        ],
+        "apiProvenance": "package"
+      },
+      "ruleKnowledge": {
+        "supportedCondition": "Untrusted input can affect SQL statement text.",
+        "supportedScope": "Models the statement role and selected drivers, with bounded legacy compatibility."
+      },
+      "uncertainty": {
+        "runtimeConditions": "Driver and database behavior affect runtime impact.",
+        "notEstablished": "Query execution and access to records.",
+        "optionalEvidenceMissing": false
+      },
+      "evidenceSupport": {
+        "kind": "flow",
+        "relationshipStatus": "verified",
+        "graphPathStatus": "not-assessed",
+        "primary": {
+          "status": "available",
+          "evidenceId": "evidence_3_9_3_9_37"
+        },
+        "steps": [
+          {
+            "nodeId": "source_005",
+            "role": "source",
+            "file": "controllers.js",
+            "line": 8,
+            "crossesFileBoundary": false,
+            "bindingKind": null,
+            "parameterIndex": null,
+            "modeledOperations": [],
+            "callSite": null,
+            "evidence": {
+              "status": "available",
+              "evidenceId": "evidence_3_8_18_8_38"
+            }
+          },
+          {
+            "nodeId": "var_016",
+            "role": "variable",
+            "file": "controllers.js",
+            "line": 8,
+            "crossesFileBoundary": false,
+            "bindingKind": "const",
+            "parameterIndex": null,
+            "modeledOperations": [
+              "EXPRESSION"
+            ],
+            "callSite": null,
+            "evidence": {
+              "status": "available",
+              "evidenceId": "evidence_3_8_9_8_38"
+            }
+          },
+          {
+            "nodeId": "sink_005",
+            "role": "sink",
+            "file": "controllers.js",
+            "line": 9,
+            "crossesFileBoundary": false,
+            "bindingKind": null,
+            "parameterIndex": null,
+            "modeledOperations": [],
+            "callSite": null,
+            "evidence": {
+              "status": "available",
+              "evidenceId": "evidence_3_9_3_9_37"
+            }
+          }
+        ]
+      },
+      "evidenceIds": [
+        "evidence_3_9_3_9_37",
+        "evidence_3_8_18_8_38",
+        "evidence_3_8_9_8_38",
+        "evidence_2_4_1_4_8"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "evidence_3_9_3_9_37",
+      "file": "controllers.js",
+      "startLine": 9,
+      "endLine": 9,
+      "content": "database.query([REDACTED] + lookup)",
+      "redacted": true
+    },
+    {
+      "id": "evidence_3_8_18_8_38",
+      "file": "controllers.js",
+      "startLine": 8,
+      "endLine": 8,
+      "content": "request.query.lookup",
+      "redacted": false
+    },
+    {
+      "id": "evidence_3_8_9_8_38",
+      "file": "controllers.js",
+      "startLine": 8,
+      "endLine": 8,
+      "content": "lookup = request.query.lookup",
+      "redacted": false
+    },
+    {
+      "id": "evidence_2_4_1_4_8",
+      "file": "app.js",
+      "startLine": 4,
+      "endLine": 4,
+      "content": "app.get",
+      "redacted": false
+    }
+  ]
+}

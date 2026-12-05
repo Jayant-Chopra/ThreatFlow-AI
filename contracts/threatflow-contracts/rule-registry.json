@@ -1,0 +1,183 @@
+[
+  {
+    "type": "SQL_INJECTION",
+    "cweIds": [
+      "CWE-89"
+    ],
+    "detectionMethod": "TAINT",
+    "target": "MANDATORY",
+    "implementationStatus": "BASELINE"
+  },
+  {
+    "type": "COMMAND_INJECTION",
+    "cweIds": [
+      "CWE-78"
+    ],
+    "detectionMethod": "TAINT",
+    "target": "MANDATORY",
+    "implementationStatus": "BASELINE"
+  },
+  {
+    "type": "CODE_EXECUTION",
+    "cweIds": [
+      "CWE-95"
+    ],
+    "detectionMethod": "TAINT",
+    "target": "MANDATORY",
+    "implementationStatus": "BASELINE"
+  },
+  {
+    "type": "NOSQL_INJECTION",
+    "cweIds": [
+      "CWE-943"
+    ],
+    "detectionMethod": "TAINT",
+    "target": "MANDATORY",
+    "implementationStatus": "PLANNED"
+  },
+  {
+    "type": "XSS",
+    "cweIds": [
+      "CWE-79"
+    ],
+    "detectionMethod": "TAINT",
+    "target": "MANDATORY",
+    "implementationStatus": "PLANNED"
+  },
+  {
+    "type": "PATH_TRAVERSAL",
+    "cweIds": [
+      "CWE-22"
+    ],
+    "detectionMethod": "TAINT",
+    "target": "MANDATORY",
+    "implementationStatus": "PLANNED"
+  },
+  {
+    "type": "SSRF",
+    "cweIds": [
+      "CWE-918"
+    ],
+    "detectionMethod": "TAINT",
+    "target": "MANDATORY",
+    "implementationStatus": "PLANNED"
+  },
+  {
+    "type": "OPEN_REDIRECT",
+    "cweIds": [
+      "CWE-601"
+    ],
+    "detectionMethod": "TAINT",
+    "target": "MANDATORY",
+    "implementationStatus": "PLANNED"
+  },
+  {
+    "type": "HARDCODED_CREDENTIALS",
+    "cweIds": [
+      "CWE-798"
+    ],
+    "detectionMethod": "PATTERN",
+    "target": "MANDATORY",
+    "implementationStatus": "PLANNED"
+  },
+  {
+    "type": "WEAK_CRYPTOGRAPHY",
+    "cweIds": [
+      "CWE-327"
+    ],
+    "detectionMethod": "PATTERN",
+    "target": "MANDATORY",
+    "implementationStatus": "PLANNED"
+  },
+  {
+    "type": "INSECURE_COOKIE_CONFIGURATION",
+    "cweIds": [
+      "CWE-614",
+      "CWE-1004"
+    ],
+    "detectionMethod": "CONFIGURATION",
+    "target": "MANDATORY",
+    "implementationStatus": "PLANNED"
+  },
+  {
+    "type": "INSECURE_JWT_VERIFICATION",
+    "cweIds": [
+      "CWE-347"
+    ],
+    "detectionMethod": "PATTERN",
+    "target": "MANDATORY",
+    "implementationStatus": "PLANNED"
+  },
+  {
+    "type": "ERROR_INFORMATION_EXPOSURE",
+    "cweIds": [
+      "CWE-209"
+    ],
+    "detectionMethod": "PATTERN",
+    "target": "MANDATORY",
+    "implementationStatus": "PLANNED"
+  },
+  {
+    "type": "INSECURE_RANDOMNESS",
+    "cweIds": [
+      "CWE-338"
+    ],
+    "detectionMethod": "PATTERN",
+    "target": "MANDATORY",
+    "implementationStatus": "PLANNED"
+  },
+  {
+    "type": "DISABLED_TLS_VERIFICATION",
+    "cweIds": [
+      "CWE-295"
+    ],
+    "detectionMethod": "CONFIGURATION",
+    "target": "MANDATORY",
+    "implementationStatus": "PLANNED"
+  },
+  {
+    "type": "PROTOTYPE_POLLUTION",
+    "cweIds": [
+      "CWE-1321"
+    ],
+    "detectionMethod": "ADVANCED",
+    "target": "FULL",
+    "implementationStatus": "PLANNED"
+  },
+  {
+    "type": "REDOS",
+    "cweIds": [
+      "CWE-1333"
+    ],
+    "detectionMethod": "ADVANCED",
+    "target": "FULL",
+    "implementationStatus": "PLANNED"
+  },
+  {
+    "type": "MASS_ASSIGNMENT",
+    "cweIds": [
+      "CWE-915"
+    ],
+    "detectionMethod": "ADVANCED",
+    "target": "FULL",
+    "implementationStatus": "PLANNED"
+  },
+  {
+    "type": "UNSAFE_DESERIALIZATION",
+    "cweIds": [
+      "CWE-502"
+    ],
+    "detectionMethod": "ADVANCED",
+    "target": "FULL",
+    "implementationStatus": "PLANNED"
+  },
+  {
+    "type": "UNRESTRICTED_FILE_UPLOAD",
+    "cweIds": [
+      "CWE-434"
+    ],
+    "detectionMethod": "ADVANCED",
+    "target": "FULL",
+    "implementationStatus": "PLANNED"
+  }
+]

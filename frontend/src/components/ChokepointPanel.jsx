@@ -1,218 +1,80 @@
-import React, { useState } from 'react';
-import { Target, ShieldCheck, Copy, Check } from 'lucide-react';
+import React from 'react';
+import { Target, ShieldCheck } from 'lucide-react';
+import { buildEntityLookup } from '../services/scanUtils';
 
-export function ChokepointPanel({ chokepoints }) {
-  const [copied, setCopied] = useState(false);
-  const primary = chokepoints?.primary;
-  const plan = chokepoints?.plan || [];
-  const summary = chokepoints?.summary;
+export function ChokepointPanel({ chokepoints = [], graph, analyzer, onSelectPath }) {
+  const list = Array.isArray(chokepoints) ? chokepoints : [];
 
-  if (!primary) {
+  if (list.length === 0) {
     return (
-      <div
-        style={{
-          background: 'rgba(16, 185, 129, 0.08)',
-          border: '1px solid rgba(16, 185, 129, 0.25)',
-          borderRadius: 10,
-          padding: 16,
-          textAlign: 'center',
-          color: '#34d399',
-          fontSize: '0.85rem',
-        }}
-      >
-        <ShieldCheck size={28} style={{ margin: '0 auto 8px', display: 'block', opacity: 0.8 }} />
-        <div style={{ fontWeight: 700 }}>Clean Pipeline Verified</div>
-        <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: 4 }}>
-          No exploitable chokepoint sinks identified in this codebase.
-        </div>
+      <div className="tf-card" style={{ padding: 16, textAlign: 'center', color: '#6e6e73', fontSize: '0.82rem' }}>
+        <ShieldCheck size={22} color="#28cd41" style={{ margin: '0 auto 6px', display: 'block' }} />
+        <div style={{ fontWeight: 600, color: '#1d1d1f' }}>No Shared Bottlenecks</div>
       </div>
     );
   }
 
-  const handleCopy = () => {
-    if (primary.recommendation) {
-      navigator.clipboard.writeText(primary.recommendation);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
-  };
-
-  const impactPercent = summary?.totalPaths
-    ? Math.round(((primary.pathsCovered || 1) / summary.totalPaths) * 100)
-    : (plan[0]?.cumulativePercent || 33);
+  const nodeById = new Map((graph?.nodes || []).map((n) => [n.id, n]));
+  const entityById = buildEntityLookup(analyzer);
 
   return (
-    <div
-      style={{
-        background: 'rgba(11, 17, 32, 0.85)',
-        border: '1px solid rgba(239, 68, 68, 0.3)',
-        borderRadius: 12,
-        padding: 16,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 12,
-      }}
-    >
-      {/* Title */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <div
-            style={{
-              width: 28,
-              height: 28,
-              borderRadius: 6,
-              background: 'rgba(239, 68, 68, 0.15)',
-              border: '1px solid rgba(239, 68, 68, 0.4)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Target size={16} color="#ef4444" />
-          </div>
-          <div>
-            <div style={{ fontSize: '0.86rem', fontWeight: 800, color: '#f8fafc' }}>
-              Master Chokepoint Remediation
-            </div>
-            <div style={{ fontSize: '0.68rem', color: '#94a3b8' }}>
-              Greedy set-cover defense calculation
-            </div>
-          </div>
-        </div>
-        <span
-          style={{
-            fontSize: '0.72rem',
-            fontWeight: 800,
-            padding: '2px 8px',
-            borderRadius: 4,
-            background: 'rgba(16, 185, 129, 0.15)',
-            border: '1px solid rgba(16, 185, 129, 0.4)',
-            color: '#34d399',
-          }}
-        >
-          {impactPercent}% Collapse Impact
+    <div className="tf-card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <Target size={16} color="#0071e3" />
+        <span style={{ fontSize: '0.84rem', fontWeight: 700, color: '#1d1d1f' }}>
+          Key Fix Points ({list.length})
         </span>
       </div>
 
-      {/* Target details */}
-      <div
-        style={{
-          background: 'rgba(15, 23, 42, 0.7)',
-          border: '1px solid rgba(255, 255, 255, 0.06)',
-          borderRadius: 8,
-          padding: '10px 12px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 6,
-        }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem' }}>
-          <span style={{ color: '#64748b' }}>Target Sink:</span>
-          <span className="mono" style={{ color: '#f87171', fontWeight: 700 }}>
-            {primary.label} ({primary.category})
-          </span>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem' }}>
-          <span style={{ color: '#64748b' }}>Location:</span>
-          <span className="mono" style={{ color: '#22d3ee', fontSize: '0.72rem' }}>
-            {primary.location}
-          </span>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem' }}>
-          <span style={{ color: '#64748b' }}>Defense Leverage:</span>
-          <span style={{ color: '#34d399', fontWeight: 700 }}>
-            Blocks {primary.pathsCovered || 1} of {summary?.totalPaths || 3} attack paths
-          </span>
-        </div>
-      </div>
+      {list.map((cp) => {
+        const gNode = nodeById.get(cp.nodeId);
+        const entity = entityById.get(gNode?.data?.entityId || cp.nodeId);
+        const label = gNode?.data?.label || entity?.expression || entity?.name || cp.nodeId;
 
-      {/* Remediation code block */}
-      {primary.recommendation && (
-        <div
-          style={{
-            background: 'rgba(9, 13, 22, 0.95)',
-            border: '1px solid rgba(255, 255, 255, 0.08)',
-            borderRadius: 8,
-            overflow: 'hidden',
-          }}
-        >
+        return (
           <div
+            key={cp.nodeId}
             style={{
-              padding: '6px 10px',
-              background: 'rgba(255, 255, 255, 0.03)',
-              borderBottom: '1px solid rgba(255, 255, 255, 0.06)',
+              background: '#f5f5f7',
+              borderRadius: 10,
+              padding: '9px 11px',
               display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
+              flexDirection: 'column',
+              gap: 6,
             }}
           >
-            <span style={{ fontSize: '0.68rem', fontWeight: 700, color: '#f87171', textTransform: 'uppercase' }}>
-              Remediation Advice
-            </span>
-            <button
-              onClick={handleCopy}
-              style={{
-                background: 'transparent',
-                border: 'none',
-                color: copied ? '#34d399' : '#94a3b8',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 4,
-                fontSize: '0.7rem',
-                fontWeight: 600,
-              }}
-            >
-              {copied ? <Check size={12} /> : <Copy size={12} />}
-              <span>{copied ? 'Copied' : 'Copy Advice'}</span>
-            </button>
-          </div>
-          <div
-            className="mono"
-            style={{
-              padding: '10px 12px',
-              fontSize: '0.75rem',
-              color: '#cbd5e1',
-              lineHeight: 1.5,
-              whiteSpace: 'pre-wrap',
-            }}
-          >
-            {primary.recommendation}
-          </div>
-        </div>
-      )}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <span className="mono" style={{ fontSize: '0.78rem', fontWeight: 600, color: '#1d1d1f' }}>
+                {label}
+              </span>
+              <span style={{ fontSize: '0.7rem', fontWeight: 600, color: '#1b8a2e', background: 'rgba(40,205,65,0.14)', padding: '2px 7px', borderRadius: 999 }}>
+                {cp.pathCount} paths
+              </span>
+            </div>
 
-      {/* Remediation Roadmap */}
-      {plan.length > 1 && (
-        <div style={{ paddingTop: 8, borderTop: '1px solid rgba(255, 255, 255, 0.06)' }}>
-          <div style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase', marginBottom: 6 }}>
-            Set-Cover Roadmap ({plan.length} Steps to 100% Defense):
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {(cp.attackPathIds || []).map((pId) => (
+                <button
+                  key={pId}
+                  onClick={() => onSelectPath && onSelectPath(pId)}
+                  className="mono"
+                  style={{
+                    fontSize: '0.68rem',
+                    padding: '2px 8px',
+                    borderRadius: 999,
+                    background: '#ffffff',
+                    color: '#0071e3',
+                    border: '1px solid rgba(0, 113, 227, 0.25)',
+                    cursor: onSelectPath ? 'pointer' : 'default',
+                  }}
+                >
+                  {pId}
+                </button>
+              ))}
+            </div>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            {plan.map((step, idx) => (
-              <div
-                key={idx}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  fontSize: '0.72rem',
-                  padding: '4px 8px',
-                  borderRadius: 4,
-                  background: 'rgba(255, 255, 255, 0.02)',
-                }}
-              >
-                <span style={{ color: '#94a3b8' }}>
-                  Step {step.step}: Fix <code className="mono" style={{ color: '#f87171' }}>{step.nodeId}</code>
-                </span>
-                <span style={{ color: '#34d399', fontWeight: 700 }}>
-                  {step.cumulativePercent}% neutralised
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+        );
+      })}
     </div>
   );
 }

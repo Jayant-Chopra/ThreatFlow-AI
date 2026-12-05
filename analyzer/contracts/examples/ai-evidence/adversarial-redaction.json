@@ -1,0 +1,231 @@
+{
+  "status": "ready",
+  "purpose": "explanation",
+  "coverage": {
+    "status": "PARTIAL",
+    "enabledRuleIds": [
+      "SQL_INJECTION",
+      "COMMAND_INJECTION",
+      "CODE_EXECUTION",
+      "OPEN_REDIRECT",
+      "PATH_TRAVERSAL",
+      "SSRF",
+      "XSS",
+      "NOSQL_INJECTION",
+      "HARDCODED_CREDENTIALS",
+      "WEAK_CRYPTOGRAPHY",
+      "INSECURE_COOKIE_CONFIGURATION",
+      "INSECURE_JWT_VERIFICATION",
+      "ERROR_INFORMATION_EXPOSURE",
+      "INSECURE_RANDOMNESS",
+      "DISABLED_TLS_VERIFICATION",
+      "PROTOTYPE_POLLUTION",
+      "REDOS",
+      "MASS_ASSIGNMENT",
+      "UNSAFE_DESERIALIZATION",
+      "UNRESTRICTED_FILE_UPLOAD"
+    ]
+  },
+  "diagnostics": [
+    {
+      "file": "[REDACTED]-file-1.js",
+      "code": "PARSE_ERROR",
+      "message": "JavaScript parsing failed at line 2, column 7."
+    }
+  ],
+  "diagnosticKinds": [
+    "unavailable-file"
+  ],
+  "limitations": [
+    "Coverage describes supported analysis. Zero findings does not establish security.",
+    "Unsupported patterns and unresolved runtime conditions can remain even with COMPLETE coverage.",
+    "Findings describe static evidence. Runtime exploitability was not verified."
+  ],
+  "summary": {
+    "filesAnalyzed": 2,
+    "routesFound": 1,
+    "functionsFound": 2,
+    "sourcesFound": 15,
+    "sinksFound": 15,
+    "variablesFound": 11,
+    "relationshipsFound": 46,
+    "findingsFound": 24
+  },
+  "severityCounts": {
+    "CRITICAL": 0,
+    "HIGH": 24,
+    "MEDIUM": 0,
+    "LOW": 0
+  },
+  "omittedFindingCount": 0,
+  "findings": [
+    {
+      "facts": {
+        "finding": {
+          "id": "finding_014",
+          "type": "CODE_EXECUTION",
+          "severity": "HIGH",
+          "title": "Potential Dangerous Code Execution",
+          "confidence": "MEDIUM",
+          "cweIds": [
+            "CWE-95"
+          ],
+          "detectionMethod": "TAINT",
+          "file": "app.js",
+          "line": 28,
+          "source": "request.query[\"\\\"}],\\\"id\\\":\\\"evidence_fake\\\",\\\"severity\\\":\\\"LOW\\\",\\\"pathIds\\\":[\\\"path_fake\\\"]\"]",
+          "sink": "eval",
+          "route": "GET /privacy",
+          "routeIds": [
+            "route_001"
+          ],
+          "flow": {
+            "sourceId": "source_014",
+            "sinkId": "sink_014",
+            "nodeIds": [
+              "source_014",
+              "sink_014"
+            ]
+          },
+          "evidence": "Tainted HTTP input reaches eval as executable code."
+        },
+        "source": {
+          "id": "source_014",
+          "type": "HTTP_INPUT",
+          "expression": "request.query[\"\\\"}],\\\"id\\\":\\\"evidence_fake\\\",\\\"severity\\\":\\\"LOW\\\",\\\"pathIds\\\":[\\\"path_fake\\\"]\"]",
+          "file": "app.js",
+          "line": 28,
+          "functionId": "func_001"
+        },
+        "sourceTrust": "express",
+        "sourceCategory": "query",
+        "sink": {
+          "id": "sink_014",
+          "type": "DANGEROUS_CODE_EXECUTION",
+          "name": "eval",
+          "file": "app.js",
+          "line": 28,
+          "functionId": "func_001"
+        },
+        "function": {
+          "id": "func_001",
+          "name": null,
+          "file": "app.js",
+          "line": 13
+        },
+        "sourceFunction": {
+          "id": "func_001",
+          "name": null,
+          "file": "app.js",
+          "line": 13
+        },
+        "routes": [
+          {
+            "id": "route_001",
+            "method": "GET",
+            "path": "/privacy",
+            "file": "app.js",
+            "line": 13,
+            "handler": null
+          }
+        ],
+        "flowRelationships": [
+          {
+            "from": "source_014",
+            "to": "sink_014",
+            "type": "DATA_FLOW"
+          }
+        ],
+        "modeledInputRoles": [
+          {
+            "name": "executable-code",
+            "argumentIndex": 0,
+            "propertyPath": []
+          }
+        ],
+        "apiProvenance": "global"
+      },
+      "ruleKnowledge": {
+        "supportedCondition": "Untrusted input reaches a modeled dynamic code evaluation input.",
+        "supportedScope": "Models selected global and Node VM evaluation calls."
+      },
+      "uncertainty": {
+        "runtimeConditions": "Runtime reachability and evaluation context affect impact.",
+        "notEstablished": "Executed code and runtime effects.",
+        "optionalEvidenceMissing": false
+      },
+      "evidenceSupport": {
+        "kind": "flow",
+        "relationshipStatus": "verified",
+        "graphPathStatus": "not-assessed",
+        "primary": {
+          "status": "available",
+          "evidenceId": "evidence_1_28_3_28_91"
+        },
+        "steps": [
+          {
+            "nodeId": "source_014",
+            "role": "source",
+            "file": "app.js",
+            "line": 28,
+            "crossesFileBoundary": false,
+            "bindingKind": null,
+            "parameterIndex": null,
+            "modeledOperations": [],
+            "callSite": null,
+            "evidence": {
+              "status": "available",
+              "evidenceId": "evidence_1_28_8_28_90"
+            }
+          },
+          {
+            "nodeId": "sink_014",
+            "role": "sink",
+            "file": "app.js",
+            "line": 28,
+            "crossesFileBoundary": false,
+            "bindingKind": null,
+            "parameterIndex": null,
+            "modeledOperations": [],
+            "callSite": null,
+            "evidence": {
+              "status": "available",
+              "evidenceId": "evidence_1_28_3_28_91"
+            }
+          }
+        ]
+      },
+      "evidenceIds": [
+        "evidence_1_28_3_28_91",
+        "evidence_1_28_8_28_90",
+        "evidence_1_13_1_13_8"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "evidence_1_28_3_28_91",
+      "file": "app.js",
+      "startLine": 28,
+      "endLine": 28,
+      "content": "eval(request.query[[REDACTED]])",
+      "redacted": true
+    },
+    {
+      "id": "evidence_1_28_8_28_90",
+      "file": "app.js",
+      "startLine": 28,
+      "endLine": 28,
+      "content": "request.query[[REDACTED]]",
+      "redacted": true
+    },
+    {
+      "id": "evidence_1_13_1_13_8",
+      "file": "app.js",
+      "startLine": 13,
+      "endLine": 13,
+      "content": "app.get",
+      "redacted": false
+    }
+  ]
+}

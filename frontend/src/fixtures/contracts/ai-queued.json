@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "1.0",
+  "scanId": "scan_001",
+  "status": "QUEUED",
+  "provider": null,
+  "model": null,
+  "promptVersion": "v1",
+  "insights": [],
+  "report": null,
+  "error": null
+}

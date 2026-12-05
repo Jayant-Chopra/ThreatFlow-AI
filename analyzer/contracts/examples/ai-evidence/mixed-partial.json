@@ -1,0 +1,1023 @@
+{
+  "status": "ready",
+  "purpose": "report",
+  "coverage": {
+    "status": "PARTIAL",
+    "enabledRuleIds": [
+      "SQL_INJECTION",
+      "COMMAND_INJECTION",
+      "CODE_EXECUTION",
+      "OPEN_REDIRECT",
+      "PATH_TRAVERSAL",
+      "SSRF",
+      "XSS",
+      "NOSQL_INJECTION",
+      "HARDCODED_CREDENTIALS",
+      "WEAK_CRYPTOGRAPHY",
+      "INSECURE_COOKIE_CONFIGURATION",
+      "INSECURE_JWT_VERIFICATION",
+      "ERROR_INFORMATION_EXPOSURE",
+      "INSECURE_RANDOMNESS",
+      "DISABLED_TLS_VERIFICATION",
+      "PROTOTYPE_POLLUTION",
+      "REDOS",
+      "MASS_ASSIGNMENT",
+      "UNSAFE_DESERIALIZATION",
+      "UNRESTRICTED_FILE_UPLOAD"
+    ]
+  },
+  "diagnostics": [
+    {
+      "file": "broken.js",
+      "code": "PARSE_ERROR",
+      "message": "JavaScript parsing failed at line 1, column 20."
+    },
+    {
+      "file": "oversized.js",
+      "code": "RULE_INCOMPLETE",
+      "message": "Regular expression structure analysis reached a size or nesting limit."
+    }
+  ],
+  "diagnosticKinds": [
+    "unavailable-file",
+    "analysis-limit"
+  ],
+  "limitations": [
+    "Coverage describes supported analysis. Zero findings does not establish security.",
+    "Unsupported patterns and unresolved runtime conditions can remain even with COMPLETE coverage.",
+    "Findings describe static evidence. Runtime exploitability was not verified."
+  ],
+  "summary": {
+    "filesAnalyzed": 3,
+    "routesFound": 3,
+    "functionsFound": 3,
+    "sourcesFound": 5,
+    "sinksFound": 5,
+    "variablesFound": 9,
+    "relationshipsFound": 18,
+    "findingsFound": 7
+  },
+  "severityCounts": {
+    "CRITICAL": 0,
+    "HIGH": 5,
+    "MEDIUM": 2,
+    "LOW": 0
+  },
+  "omittedFindingCount": 0,
+  "findings": [
+    {
+      "facts": {
+        "finding": {
+          "id": "finding_002",
+          "type": "HARDCODED_CREDENTIALS",
+          "severity": "HIGH",
+          "title": "Potential Hardcoded Credential",
+          "confidence": "MEDIUM",
+          "cweIds": [
+            "CWE-798"
+          ],
+          "detectionMethod": "PATTERN",
+          "file": "app.js",
+          "line": 3,
+          "source": null,
+          "sink": null,
+          "route": null,
+          "routeIds": [],
+          "flow": null,
+          "evidence": "A credential literal is present in the value assigned to password. Value: [REDACTED]."
+        },
+        "source": null,
+        "sourceTrust": null,
+        "sourceCategory": null,
+        "sink": null,
+        "function": null,
+        "sourceFunction": null,
+        "routes": [],
+        "flowRelationships": null,
+        "modeledInputRoles": [],
+        "apiProvenance": null
+      },
+      "ruleKnowledge": {
+        "supportedCondition": "A supported credential-like literal occurs in a recognized context.",
+        "supportedScope": "Models selected declarations, credential roles and connection strings."
+      },
+      "uncertainty": {
+        "runtimeConditions": "Deployment and credential validity affect impact.",
+        "notEstablished": "An active credential or successful use.",
+        "optionalEvidenceMissing": false
+      },
+      "evidenceSupport": {
+        "kind": "standalone",
+        "relationshipStatus": "not-applicable",
+        "graphPathStatus": "not-applicable",
+        "primary": {
+          "status": "available",
+          "evidenceId": "evidence_2_3_7_3_47"
+        },
+        "steps": []
+      },
+      "evidenceIds": [
+        "evidence_2_3_7_3_47"
+      ]
+    },
+    {
+      "facts": {
+        "finding": {
+          "id": "finding_003",
+          "type": "PROTOTYPE_POLLUTION",
+          "severity": "HIGH",
+          "title": "Potential Prototype Pollution",
+          "confidence": "HIGH",
+          "cweIds": [
+            "CWE-1321"
+          ],
+          "detectionMethod": "ADVANCED",
+          "file": "advanced.js",
+          "line": 9,
+          "source": "request.body.field",
+          "sink": "computed property assignment",
+          "route": "POST /advanced",
+          "routeIds": [
+            "route_001"
+          ],
+          "flow": {
+            "sourceId": "source_001",
+            "sinkId": "sink_001",
+            "nodeIds": [
+              "source_001",
+              "sink_001"
+            ]
+          },
+          "evidence": "An untrusted property key reaches a write to the shared Object prototype."
+        },
+        "source": {
+          "id": "source_001",
+          "type": "HTTP_INPUT",
+          "expression": "request.body.field",
+          "file": "advanced.js",
+          "line": 9,
+          "functionId": "func_001"
+        },
+        "sourceTrust": "express",
+        "sourceCategory": "body",
+        "sink": {
+          "id": "sink_001",
+          "type": "PROTOTYPE_WRITE",
+          "name": "computed property assignment",
+          "file": "advanced.js",
+          "line": 9,
+          "functionId": "func_001"
+        },
+        "function": {
+          "id": "func_001",
+          "name": null,
+          "file": "advanced.js",
+          "line": 8
+        },
+        "sourceFunction": {
+          "id": "func_001",
+          "name": null,
+          "file": "advanced.js",
+          "line": 8
+        },
+        "routes": [
+          {
+            "id": "route_001",
+            "method": "POST",
+            "path": "/advanced",
+            "file": "advanced.js",
+            "line": 8,
+            "handler": null
+          }
+        ],
+        "flowRelationships": [
+          {
+            "from": "source_001",
+            "to": "sink_001",
+            "type": "DATA_FLOW"
+          }
+        ],
+        "modeledInputRoles": [
+          {
+            "name": "property-key",
+            "argumentIndex": null,
+            "propertyPath": []
+          }
+        ],
+        "apiProvenance": null
+      },
+      "ruleKnowledge": {
+        "supportedCondition": "A tainted key reaches a supported write to a shared prototype.",
+        "supportedScope": "Models explicit shared Object prototype targets and a bounded merge form."
+      },
+      "uncertainty": {
+        "runtimeConditions": "Runtime target state and later property use affect impact.",
+        "notEstablished": "A runtime prototype mutation or downstream security effect.",
+        "optionalEvidenceMissing": false
+      },
+      "evidenceSupport": {
+        "kind": "flow",
+        "relationshipStatus": "verified",
+        "graphPathStatus": "not-assessed",
+        "primary": {
+          "status": "available",
+          "evidenceId": "evidence_1_9_3_9_51"
+        },
+        "steps": [
+          {
+            "nodeId": "source_001",
+            "role": "source",
+            "file": "advanced.js",
+            "line": 9,
+            "crossesFileBoundary": false,
+            "bindingKind": null,
+            "parameterIndex": null,
+            "modeledOperations": [],
+            "callSite": null,
+            "evidence": {
+              "status": "available",
+              "evidenceId": "evidence_1_9_20_9_38"
+            }
+          },
+          {
+            "nodeId": "sink_001",
+            "role": "sink",
+            "file": "advanced.js",
+            "line": 9,
+            "crossesFileBoundary": false,
+            "bindingKind": null,
+            "parameterIndex": null,
+            "modeledOperations": [],
+            "callSite": null,
+            "evidence": {
+              "status": "available",
+              "evidenceId": "evidence_1_9_3_9_51"
+            }
+          }
+        ]
+      },
+      "evidenceIds": [
+        "evidence_1_9_3_9_51",
+        "evidence_1_9_20_9_38",
+        "evidence_1_8_1_8_9"
+      ]
+    },
+    {
+      "facts": {
+        "finding": {
+          "id": "finding_005",
+          "type": "MASS_ASSIGNMENT",
+          "severity": "HIGH",
+          "title": "Potential Mass Assignment",
+          "confidence": "MEDIUM",
+          "cweIds": [
+            "CWE-915"
+          ],
+          "detectionMethod": "ADVANCED",
+          "file": "advanced.js",
+          "line": 11,
+          "source": "request.body.record",
+          "sink": "Model.create",
+          "route": "POST /advanced",
+          "routeIds": [
+            "route_001"
+          ],
+          "flow": {
+            "sourceId": "source_003",
+            "sinkId": "sink_003",
+            "nodeIds": [
+              "source_003",
+              "sink_003"
+            ]
+          },
+          "evidence": "Express request-body data can select fields in a Mongoose write payload without a modeled fixed-field projection."
+        },
+        "source": {
+          "id": "source_003",
+          "type": "HTTP_INPUT",
+          "expression": "request.body.record",
+          "file": "advanced.js",
+          "line": 11,
+          "functionId": "func_001"
+        },
+        "sourceTrust": "express",
+        "sourceCategory": "body",
+        "sink": {
+          "id": "sink_003",
+          "type": "DOCUMENT_DATABASE",
+          "name": "Model.create",
+          "file": "advanced.js",
+          "line": 11,
+          "functionId": "func_001"
+        },
+        "function": {
+          "id": "func_001",
+          "name": null,
+          "file": "advanced.js",
+          "line": 8
+        },
+        "sourceFunction": {
+          "id": "func_001",
+          "name": null,
+          "file": "advanced.js",
+          "line": 8
+        },
+        "routes": [
+          {
+            "id": "route_001",
+            "method": "POST",
+            "path": "/advanced",
+            "file": "advanced.js",
+            "line": 8,
+            "handler": null
+          }
+        ],
+        "flowRelationships": [
+          {
+            "from": "source_003",
+            "to": "sink_003",
+            "type": "DATA_FLOW"
+          }
+        ],
+        "modeledInputRoles": [
+          {
+            "name": "record-fields",
+            "argumentIndex": 0,
+            "propertyPath": []
+          }
+        ],
+        "apiProvenance": "package"
+      },
+      "ruleKnowledge": {
+        "supportedCondition": "Untrusted input can select fields in a modeled Mongoose write.",
+        "supportedScope": "Separates write field selection from filter or ordinary field-value taint."
+      },
+      "uncertainty": {
+        "runtimeConditions": "Schema, middleware and authorization affect actual writable fields.",
+        "notEstablished": "A privileged field write or authorization bypass.",
+        "optionalEvidenceMissing": false
+      },
+      "evidenceSupport": {
+        "kind": "flow",
+        "relationshipStatus": "verified",
+        "graphPathStatus": "not-assessed",
+        "primary": {
+          "status": "available",
+          "evidenceId": "evidence_1_11_3_11_36"
+        },
+        "steps": [
+          {
+            "nodeId": "source_003",
+            "role": "source",
+            "file": "advanced.js",
+            "line": 11,
+            "crossesFileBoundary": false,
+            "bindingKind": null,
+            "parameterIndex": null,
+            "modeledOperations": [],
+            "callSite": null,
+            "evidence": {
+              "status": "available",
+              "evidenceId": "evidence_1_11_16_11_35"
+            }
+          },
+          {
+            "nodeId": "sink_003",
+            "role": "sink",
+            "file": "advanced.js",
+            "line": 11,
+            "crossesFileBoundary": false,
+            "bindingKind": null,
+            "parameterIndex": null,
+            "modeledOperations": [],
+            "callSite": null,
+            "evidence": {
+              "status": "available",
+              "evidenceId": "evidence_1_11_3_11_36"
+            }
+          }
+        ]
+      },
+      "evidenceIds": [
+        "evidence_1_11_3_11_36",
+        "evidence_1_11_16_11_35",
+        "evidence_1_8_1_8_9"
+      ]
+    },
+    {
+      "facts": {
+        "finding": {
+          "id": "finding_006",
+          "type": "UNSAFE_DESERIALIZATION",
+          "severity": "HIGH",
+          "title": "Potential Unsafe Deserialization",
+          "confidence": "MEDIUM",
+          "cweIds": [
+            "CWE-502"
+          ],
+          "detectionMethod": "ADVANCED",
+          "file": "advanced.js",
+          "line": 12,
+          "source": "request.body.document",
+          "sink": "yaml.load",
+          "route": "POST /advanced",
+          "routeIds": [
+            "route_001"
+          ],
+          "flow": {
+            "sourceId": "source_004",
+            "sinkId": "sink_004",
+            "nodeIds": [
+              "source_004",
+              "sink_004"
+            ]
+          },
+          "evidence": "Untrusted input reaches js-yaml.load with an explicitly selected v4-style schema that includes function reconstruction."
+        },
+        "source": {
+          "id": "source_004",
+          "type": "HTTP_INPUT",
+          "expression": "request.body.document",
+          "file": "advanced.js",
+          "line": 12,
+          "functionId": "func_001"
+        },
+        "sourceTrust": "express",
+        "sourceCategory": "body",
+        "sink": {
+          "id": "sink_004",
+          "type": "DESERIALIZATION",
+          "name": "yaml.load",
+          "file": "advanced.js",
+          "line": 12,
+          "functionId": "func_001"
+        },
+        "function": {
+          "id": "func_001",
+          "name": null,
+          "file": "advanced.js",
+          "line": 8
+        },
+        "sourceFunction": {
+          "id": "func_001",
+          "name": null,
+          "file": "advanced.js",
+          "line": 8
+        },
+        "routes": [
+          {
+            "id": "route_001",
+            "method": "POST",
+            "path": "/advanced",
+            "file": "advanced.js",
+            "line": 8,
+            "handler": null
+          }
+        ],
+        "flowRelationships": [
+          {
+            "from": "source_004",
+            "to": "sink_004",
+            "type": "DATA_FLOW"
+          }
+        ],
+        "modeledInputRoles": [
+          {
+            "name": "serialized-input",
+            "argumentIndex": 0,
+            "propertyPath": []
+          }
+        ],
+        "apiProvenance": "package"
+      },
+      "ruleKnowledge": {
+        "supportedCondition": "Untrusted input reaches a verified loader configured for function reconstruction.",
+        "supportedScope": "Models the explicit supported js-yaml schema extension."
+      },
+      "uncertainty": {
+        "runtimeConditions": "Installed library behavior and subsequent use affect impact.",
+        "notEstablished": "Runtime reconstruction or code execution.",
+        "optionalEvidenceMissing": false
+      },
+      "evidenceSupport": {
+        "kind": "flow",
+        "relationshipStatus": "verified",
+        "graphPathStatus": "not-assessed",
+        "primary": {
+          "status": "available",
+          "evidenceId": "evidence_1_12_3_12_80"
+        },
+        "steps": [
+          {
+            "nodeId": "source_004",
+            "role": "source",
+            "file": "advanced.js",
+            "line": 12,
+            "crossesFileBoundary": false,
+            "bindingKind": null,
+            "parameterIndex": null,
+            "modeledOperations": [],
+            "callSite": null,
+            "evidence": {
+              "status": "available",
+              "evidenceId": "evidence_1_12_13_12_34"
+            }
+          },
+          {
+            "nodeId": "sink_004",
+            "role": "sink",
+            "file": "advanced.js",
+            "line": 12,
+            "crossesFileBoundary": false,
+            "bindingKind": null,
+            "parameterIndex": null,
+            "modeledOperations": [],
+            "callSite": null,
+            "evidence": {
+              "status": "available",
+              "evidenceId": "evidence_1_12_3_12_80"
+            }
+          }
+        ]
+      },
+      "evidenceIds": [
+        "evidence_1_12_3_12_80",
+        "evidence_1_12_13_12_34",
+        "evidence_1_8_1_8_9"
+      ]
+    },
+    {
+      "facts": {
+        "finding": {
+          "id": "finding_007",
+          "type": "UNRESTRICTED_FILE_UPLOAD",
+          "severity": "HIGH",
+          "title": "Potential Unrestricted File Upload",
+          "confidence": "MEDIUM",
+          "cweIds": [
+            "CWE-434"
+          ],
+          "detectionMethod": "ADVANCED",
+          "file": "advanced.js",
+          "line": 15,
+          "source": null,
+          "sink": null,
+          "route": "POST /receive",
+          "routeIds": [
+            "route_002"
+          ],
+          "flow": null,
+          "evidence": "Multer configuration at line 15 uses default acceptance and writes accepted uploads to disk before downstream handlers. Visible size or count limits do not restrict accepted file types."
+        },
+        "source": null,
+        "sourceTrust": null,
+        "sourceCategory": null,
+        "sink": null,
+        "function": null,
+        "sourceFunction": null,
+        "routes": [
+          {
+            "id": "route_002",
+            "method": "POST",
+            "path": "/receive",
+            "file": "advanced.js",
+            "line": 15,
+            "handler": null
+          }
+        ],
+        "flowRelationships": null,
+        "modeledInputRoles": [],
+        "apiProvenance": null
+      },
+      "ruleKnowledge": {
+        "supportedCondition": "A verified route registers permissive Multer disk storage.",
+        "supportedScope": "Models supported route registrations, acceptance callbacks and storage configuration."
+      },
+      "uncertainty": {
+        "runtimeConditions": "Deployment, downstream handling and storage policy affect impact.",
+        "notEstablished": "An actual upload, public access, or executable handling.",
+        "optionalEvidenceMissing": false
+      },
+      "evidenceSupport": {
+        "kind": "standalone",
+        "relationshipStatus": "not-applicable",
+        "graphPathStatus": "not-applicable",
+        "primary": {
+          "status": "available",
+          "evidenceId": "evidence_1_15_22_15_76"
+        },
+        "steps": []
+      },
+      "evidenceIds": [
+        "evidence_1_15_22_15_76",
+        "evidence_1_15_1_15_9"
+      ]
+    },
+    {
+      "facts": {
+        "finding": {
+          "id": "finding_001",
+          "type": "OPEN_REDIRECT",
+          "severity": "MEDIUM",
+          "title": "Potential Open Redirect",
+          "confidence": "MEDIUM",
+          "cweIds": [
+            "CWE-601"
+          ],
+          "detectionMethod": "TAINT",
+          "file": "app.js",
+          "line": 5,
+          "source": "request.query.destination",
+          "sink": "response.redirect",
+          "route": "GET /fixture",
+          "routeIds": [
+            "route_003"
+          ],
+          "flow": {
+            "sourceId": "source_005",
+            "sinkId": "sink_005",
+            "nodeIds": [
+              "source_005",
+              "sink_005"
+            ]
+          },
+          "evidence": "Tainted HTTP input reaches an Express redirect destination without a verified relative destination guard."
+        },
+        "source": {
+          "id": "source_005",
+          "type": "HTTP_INPUT",
+          "expression": "request.query.destination",
+          "file": "app.js",
+          "line": 5,
+          "functionId": "func_003"
+        },
+        "sourceTrust": "express",
+        "sourceCategory": "query",
+        "sink": {
+          "id": "sink_005",
+          "type": "HTTP_REDIRECT",
+          "name": "response.redirect",
+          "file": "app.js",
+          "line": 5,
+          "functionId": "func_003"
+        },
+        "function": {
+          "id": "func_003",
+          "name": null,
+          "file": "app.js",
+          "line": 4
+        },
+        "sourceFunction": {
+          "id": "func_003",
+          "name": null,
+          "file": "app.js",
+          "line": 4
+        },
+        "routes": [
+          {
+            "id": "route_003",
+            "method": "GET",
+            "path": "/fixture",
+            "file": "app.js",
+            "line": 4,
+            "handler": null
+          }
+        ],
+        "flowRelationships": [
+          {
+            "from": "source_005",
+            "to": "sink_005",
+            "type": "DATA_FLOW"
+          }
+        ],
+        "modeledInputRoles": [
+          {
+            "name": "redirect-destination",
+            "argumentIndex": 0,
+            "propertyPath": []
+          }
+        ],
+        "apiProvenance": "framework"
+      },
+      "ruleKnowledge": {
+        "supportedCondition": "Untrusted input reaches a verified Express redirect destination.",
+        "supportedScope": "Models supported redirect signatures and destination guards."
+      },
+      "uncertainty": {
+        "runtimeConditions": "Client handling and deployment routing affect impact.",
+        "notEstablished": "An actual redirect or user navigation.",
+        "optionalEvidenceMissing": false
+      },
+      "evidenceSupport": {
+        "kind": "flow",
+        "relationshipStatus": "verified",
+        "graphPathStatus": "not-assessed",
+        "primary": {
+          "status": "available",
+          "evidenceId": "evidence_2_5_3_5_47"
+        },
+        "steps": [
+          {
+            "nodeId": "source_005",
+            "role": "source",
+            "file": "app.js",
+            "line": 5,
+            "crossesFileBoundary": false,
+            "bindingKind": null,
+            "parameterIndex": null,
+            "modeledOperations": [],
+            "callSite": null,
+            "evidence": {
+              "status": "available",
+              "evidenceId": "evidence_2_5_21_5_46"
+            }
+          },
+          {
+            "nodeId": "sink_005",
+            "role": "sink",
+            "file": "app.js",
+            "line": 5,
+            "crossesFileBoundary": false,
+            "bindingKind": null,
+            "parameterIndex": null,
+            "modeledOperations": [],
+            "callSite": null,
+            "evidence": {
+              "status": "available",
+              "evidenceId": "evidence_2_5_3_5_47"
+            }
+          }
+        ]
+      },
+      "evidenceIds": [
+        "evidence_2_5_3_5_47",
+        "evidence_2_5_21_5_46",
+        "evidence_2_4_1_4_8"
+      ]
+    },
+    {
+      "facts": {
+        "finding": {
+          "id": "finding_004",
+          "type": "REDOS",
+          "severity": "MEDIUM",
+          "title": "Potential Regular Expression Denial of Service",
+          "confidence": "MEDIUM",
+          "cweIds": [
+            "CWE-1333"
+          ],
+          "detectionMethod": "ADVANCED",
+          "file": "advanced.js",
+          "line": 10,
+          "source": "request.body.text",
+          "sink": "RegExp.test",
+          "route": "POST /advanced",
+          "routeIds": [
+            "route_001"
+          ],
+          "flow": {
+            "sourceId": "source_002",
+            "sinkId": "sink_002",
+            "nodeIds": [
+              "source_002",
+              "sink_002"
+            ]
+          },
+          "evidence": "Untrusted input reaches RegExp.test using a pattern at line 10 with overlapping nested repetition."
+        },
+        "source": {
+          "id": "source_002",
+          "type": "HTTP_INPUT",
+          "expression": "request.body.text",
+          "file": "advanced.js",
+          "line": 10,
+          "functionId": "func_001"
+        },
+        "sourceTrust": "express",
+        "sourceCategory": "body",
+        "sink": {
+          "id": "sink_002",
+          "type": "REGEX_EVALUATION",
+          "name": "RegExp.test",
+          "file": "advanced.js",
+          "line": 10,
+          "functionId": "func_001"
+        },
+        "function": {
+          "id": "func_001",
+          "name": null,
+          "file": "advanced.js",
+          "line": 8
+        },
+        "sourceFunction": {
+          "id": "func_001",
+          "name": null,
+          "file": "advanced.js",
+          "line": 8
+        },
+        "routes": [
+          {
+            "id": "route_001",
+            "method": "POST",
+            "path": "/advanced",
+            "file": "advanced.js",
+            "line": 8,
+            "handler": null
+          }
+        ],
+        "flowRelationships": [
+          {
+            "from": "source_002",
+            "to": "sink_002",
+            "type": "DATA_FLOW"
+          }
+        ],
+        "modeledInputRoles": [
+          {
+            "name": "regex-input",
+            "argumentIndex": 0,
+            "propertyPath": []
+          }
+        ],
+        "apiProvenance": "global"
+      },
+      "ruleKnowledge": {
+        "supportedCondition": "Untrusted input reaches evaluation of a regex with a supported overlapping structure.",
+        "supportedScope": "Models a bounded regex grammar, direct evaluation APIs and supported length guards."
+      },
+      "uncertainty": {
+        "runtimeConditions": "Engine behavior and runtime input lengths affect cost.",
+        "notEstablished": "Observed resource exhaustion or a complexity bound.",
+        "optionalEvidenceMissing": false
+      },
+      "evidenceSupport": {
+        "kind": "flow",
+        "relationshipStatus": "verified",
+        "graphPathStatus": "not-assessed",
+        "primary": {
+          "status": "available",
+          "evidenceId": "evidence_1_10_3_10_36"
+        },
+        "steps": [
+          {
+            "nodeId": "source_002",
+            "role": "source",
+            "file": "advanced.js",
+            "line": 10,
+            "crossesFileBoundary": false,
+            "bindingKind": null,
+            "parameterIndex": null,
+            "modeledOperations": [],
+            "callSite": null,
+            "evidence": {
+              "status": "available",
+              "evidenceId": "evidence_1_10_18_10_35"
+            }
+          },
+          {
+            "nodeId": "sink_002",
+            "role": "sink",
+            "file": "advanced.js",
+            "line": 10,
+            "crossesFileBoundary": false,
+            "bindingKind": null,
+            "parameterIndex": null,
+            "modeledOperations": [],
+            "callSite": null,
+            "evidence": {
+              "status": "available",
+              "evidenceId": "evidence_1_10_3_10_36"
+            }
+          }
+        ]
+      },
+      "evidenceIds": [
+        "evidence_1_10_3_10_36",
+        "evidence_1_10_18_10_35",
+        "evidence_1_8_1_8_9"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "evidence_2_3_7_3_47",
+      "file": "app.js",
+      "startLine": 3,
+      "endLine": 3,
+      "content": "password = [REDACTED]",
+      "redacted": true
+    },
+    {
+      "id": "evidence_1_9_3_9_51",
+      "file": "advanced.js",
+      "startLine": 9,
+      "endLine": 9,
+      "content": "Object.prototype[request.body.field] = [REDACTED]",
+      "redacted": true
+    },
+    {
+      "id": "evidence_1_11_3_11_36",
+      "file": "advanced.js",
+      "startLine": 11,
+      "endLine": 11,
+      "content": "Model.create(request.body.record)",
+      "redacted": false
+    },
+    {
+      "id": "evidence_1_12_3_12_80",
+      "file": "advanced.js",
+      "startLine": 12,
+      "endLine": 12,
+      "content": "yaml.load(request.body.document, { schema: yaml.DEFAULT_SCHEMA.extend(all) })",
+      "redacted": false
+    },
+    {
+      "id": "evidence_1_15_22_15_76",
+      "file": "advanced.js",
+      "startLine": 15,
+      "endLine": 15,
+      "content": "multer({ dest: [REDACTED] }).single([REDACTED])",
+      "redacted": true
+    },
+    {
+      "id": "evidence_2_5_3_5_47",
+      "file": "app.js",
+      "startLine": 5,
+      "endLine": 5,
+      "content": "response.redirect(request.query.destination)",
+      "redacted": false
+    },
+    {
+      "id": "evidence_1_10_3_10_36",
+      "file": "advanced.js",
+      "startLine": 10,
+      "endLine": 10,
+      "content": "[REDACTED].test(request.body.text)",
+      "redacted": true
+    },
+    {
+      "id": "evidence_1_9_20_9_38",
+      "file": "advanced.js",
+      "startLine": 9,
+      "endLine": 9,
+      "content": "request.body.field",
+      "redacted": false
+    },
+    {
+      "id": "evidence_1_11_16_11_35",
+      "file": "advanced.js",
+      "startLine": 11,
+      "endLine": 11,
+      "content": "request.body.record",
+      "redacted": false
+    },
+    {
+      "id": "evidence_1_12_13_12_34",
+      "file": "advanced.js",
+      "startLine": 12,
+      "endLine": 12,
+      "content": "request.body.document",
+      "redacted": false
+    },
+    {
+      "id": "evidence_1_15_1_15_9",
+      "file": "advanced.js",
+      "startLine": 15,
+      "endLine": 15,
+      "content": "app.post",
+      "redacted": false
+    },
+    {
+      "id": "evidence_2_5_21_5_46",
+      "file": "app.js",
+      "startLine": 5,
+      "endLine": 5,
+      "content": "request.query.destination",
+      "redacted": false
+    },
+    {
+      "id": "evidence_1_10_18_10_35",
+      "file": "advanced.js",
+      "startLine": 10,
+      "endLine": 10,
+      "content": "request.body.text",
+      "redacted": false
+    },
+    {
+      "id": "evidence_1_8_1_8_9",
+      "file": "advanced.js",
+      "startLine": 8,
+      "endLine": 8,
+      "content": "app.post",
+      "redacted": false
+    },
+    {
+      "id": "evidence_2_4_1_4_8",
+      "file": "app.js",
+      "startLine": 4,
+      "endLine": 4,
+      "content": "app.get",
+      "redacted": false
+    }
+  ]
+}

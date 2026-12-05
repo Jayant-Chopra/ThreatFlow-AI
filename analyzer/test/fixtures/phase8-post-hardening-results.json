@@ -1,0 +1,155 @@
+{
+  "manifestSha256": "1f0c61d3a045ba4369e90e41071ca4fa6c5faba32480850cf890e33f732457e8",
+  "records": [
+    {
+      "id": "inventory-01",
+      "rule": "SQL_INJECTION",
+      "coverage": "COMPLETE",
+      "outcome": "TN",
+      "findings": []
+    },
+    {
+      "id": "inventory-02",
+      "rule": "COMMAND_INJECTION",
+      "coverage": "COMPLETE",
+      "outcome": "TN",
+      "findings": []
+    },
+    {
+      "id": "inventory-03",
+      "rule": "CODE_EXECUTION",
+      "coverage": "COMPLETE",
+      "outcome": "TN",
+      "findings": []
+    },
+    {
+      "id": "inventory-04",
+      "rule": "OPEN_REDIRECT",
+      "coverage": "COMPLETE",
+      "outcome": "TN",
+      "findings": []
+    },
+    {
+      "id": "inventory-05",
+      "rule": "PATH_TRAVERSAL",
+      "coverage": "COMPLETE",
+      "outcome": "TN",
+      "findings": []
+    },
+    {
+      "id": "inventory-06",
+      "rule": "SSRF",
+      "coverage": "COMPLETE",
+      "outcome": "TN",
+      "findings": []
+    },
+    {
+      "id": "inventory-07",
+      "rule": "XSS",
+      "coverage": "COMPLETE",
+      "outcome": "TN",
+      "findings": []
+    },
+    {
+      "id": "inventory-08",
+      "rule": "NOSQL_INJECTION",
+      "coverage": "COMPLETE",
+      "outcome": "TN",
+      "findings": []
+    },
+    {
+      "id": "inventory-09",
+      "rule": "HARDCODED_CREDENTIALS",
+      "coverage": "COMPLETE",
+      "outcome": "TN",
+      "findings": []
+    },
+    {
+      "id": "inventory-10",
+      "rule": "WEAK_CRYPTOGRAPHY",
+      "coverage": "COMPLETE",
+      "outcome": "TN",
+      "findings": []
+    },
+    {
+      "id": "inventory-11",
+      "rule": "INSECURE_COOKIE_CONFIGURATION",
+      "coverage": "COMPLETE",
+      "outcome": "TN",
+      "findings": []
+    },
+    {
+      "id": "inventory-12",
+      "rule": "INSECURE_JWT_VERIFICATION",
+      "coverage": "COMPLETE",
+      "outcome": "TN",
+      "findings": []
+    },
+    {
+      "id": "inventory-13",
+      "rule": "ERROR_INFORMATION_EXPOSURE",
+      "coverage": "COMPLETE",
+      "outcome": "TN",
+      "findings": []
+    },
+    {
+      "id": "inventory-14",
+      "rule": "INSECURE_RANDOMNESS",
+      "coverage": "COMPLETE",
+      "outcome": "TN",
+      "findings": []
+    },
+    {
+      "id": "inventory-15",
+      "rule": "DISABLED_TLS_VERIFICATION",
+      "coverage": "COMPLETE",
+      "outcome": "TN",
+      "findings": []
+    },
+    {
+      "id": "inventory-16",
+      "rule": "PROTOTYPE_POLLUTION",
+      "coverage": "COMPLETE",
+      "outcome": "TN",
+      "findings": []
+    },
+    {
+      "id": "inventory-17",
+      "rule": "REDOS",
+      "coverage": "COMPLETE",
+      "outcome": "TN",
+      "findings": []
+    },
+    {
+      "id": "inventory-18",
+      "rule": "MASS_ASSIGNMENT",
+      "coverage": "COMPLETE",
+      "outcome": "TN",
+      "findings": []
+    },
+    {
+      "id": "inventory-19",
+      "rule": "UNSAFE_DESERIALIZATION",
+      "coverage": "COMPLETE",
+      "outcome": "TN",
+      "findings": []
+    },
+    {
+      "id": "inventory-20",
+      "rule": "UNRESTRICTED_FILE_UPLOAD",
+      "coverage": "COMPLETE",
+      "outcome": "TN",
+      "findings": []
+    }
+  ],
+  "pooled": {
+    "TP": 0,
+    "FP": 0,
+    "TN": 20,
+    "FN": 0,
+    "inconclusive": 0,
+    "precision": null,
+    "recall": null,
+    "f1": null
+  }
+}

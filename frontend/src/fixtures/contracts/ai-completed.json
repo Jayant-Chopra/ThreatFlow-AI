@@ -1,0 +1,49 @@
+{
+  "schemaVersion": "1.0",
+  "scanId": "scan_001",
+  "status": "COMPLETED",
+  "provider": "mock",
+  "model": "fixture-only",
+  "promptVersion": "v1",
+  "insights": [
+    {
+      "findingId": "finding_001",
+      "explanation": "Untrusted input becomes SQL text.",
+      "attackPathExplanation": "The GET /users handler passes the query parameter through id and sql to db.query.",
+      "remediation": {
+        "summary": "Use parameterized queries with the driver-specific placeholder syntax.",
+        "suggestedCode": "db.query('SELECT * FROM users WHERE id = ?', [id]);"
+      },
+      "evidenceIds": [
+        "ev_001"
+      ],
+      "pathIds": [
+        "path_001"
+      ]
+    },
+    {
+      "findingId": "finding_002",
+      "explanation": "Certificate verification is disabled in the TLS options.",
+      "attackPathExplanation": null,
+      "remediation": {
+        "summary": "Enable certificate verification and configure trusted CAs as needed.",
+        "suggestedCode": "const tlsOptions = { rejectUnauthorized: true };"
+      },
+      "evidenceIds": [
+        "ev_002"
+      ],
+      "pathIds": []
+    }
+  ],
+  "report": {
+    "executiveSummary": "Two potential weaknesses require review.",
+    "prioritizedFindingIds": [
+      "finding_001",
+      "finding_002"
+    ],
+    "limitations": [
+      "Only enabled rules and supported patterns were analyzed."
+    ]
+  },
+  "error": null
+}

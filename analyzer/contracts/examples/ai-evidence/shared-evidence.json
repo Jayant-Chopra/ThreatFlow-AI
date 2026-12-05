@@ -1,0 +1,396 @@
+{
+  "status": "ready",
+  "purpose": "explanation",
+  "coverage": {
+    "status": "COMPLETE",
+    "enabledRuleIds": [
+      "SQL_INJECTION",
+      "COMMAND_INJECTION",
+      "CODE_EXECUTION",
+      "OPEN_REDIRECT",
+      "PATH_TRAVERSAL",
+      "SSRF",
+      "XSS",
+      "NOSQL_INJECTION",
+      "HARDCODED_CREDENTIALS",
+      "WEAK_CRYPTOGRAPHY",
+      "INSECURE_COOKIE_CONFIGURATION",
+      "INSECURE_JWT_VERIFICATION",
+      "ERROR_INFORMATION_EXPOSURE",
+      "INSECURE_RANDOMNESS",
+      "DISABLED_TLS_VERIFICATION",
+      "PROTOTYPE_POLLUTION",
+      "REDOS",
+      "MASS_ASSIGNMENT",
+      "UNSAFE_DESERIALIZATION",
+      "UNRESTRICTED_FILE_UPLOAD"
+    ]
+  },
+  "diagnostics": [],
+  "diagnosticKinds": [],
+  "limitations": [
+    "Coverage describes supported analysis. Zero findings does not establish security.",
+    "Unsupported patterns and unresolved runtime conditions can remain even with COMPLETE coverage.",
+    "Findings describe static evidence. Runtime exploitability was not verified."
+  ],
+  "summary": {
+    "filesAnalyzed": 5,
+    "routesFound": 5,
+    "functionsFound": 8,
+    "sourcesFound": 15,
+    "sinksFound": 13,
+    "variablesFound": 45,
+    "relationshipsFound": 69,
+    "findingsFound": 17
+  },
+  "severityCounts": {
+    "CRITICAL": 0,
+    "HIGH": 13,
+    "MEDIUM": 4,
+    "LOW": 0
+  },
+  "omittedFindingCount": 0,
+  "findings": [
+    {
+      "facts": {
+        "finding": {
+          "id": "finding_005",
+          "type": "NOSQL_INJECTION",
+          "severity": "HIGH",
+          "title": "Potential NoSQL Injection",
+          "confidence": "MEDIUM",
+          "cweIds": [
+            "CWE-943"
+          ],
+          "detectionMethod": "TAINT",
+          "file": "model.js",
+          "line": 20,
+          "source": "request.body.filter",
+          "sink": "Record.findOneAndUpdate",
+          "route": "POST /records",
+          "routeIds": [
+            "route_003"
+          ],
+          "flow": {
+            "sourceId": "source_010",
+            "sinkId": "sink_006",
+            "nodeIds": [
+              "source_010",
+              "sink_006"
+            ]
+          },
+          "evidence": "Tainted HTTP input reaches a document database filter without verified scalar handling in a fixed value position."
+        },
+        "source": {
+          "id": "source_010",
+          "type": "HTTP_INPUT",
+          "expression": "request.body.filter",
+          "file": "model.js",
+          "line": 20,
+          "functionId": "func_005"
+        },
+        "sourceTrust": "express",
+        "sourceCategory": "body",
+        "sink": {
+          "id": "sink_006",
+          "type": "DOCUMENT_DATABASE",
+          "name": "Record.findOneAndUpdate",
+          "file": "model.js",
+          "line": 20,
+          "functionId": "func_005"
+        },
+        "function": {
+          "id": "func_005",
+          "name": null,
+          "file": "model.js",
+          "line": 14
+        },
+        "sourceFunction": {
+          "id": "func_005",
+          "name": null,
+          "file": "model.js",
+          "line": 14
+        },
+        "routes": [
+          {
+            "id": "route_003",
+            "method": "POST",
+            "path": "/records",
+            "file": "model.js",
+            "line": 14,
+            "handler": null
+          }
+        ],
+        "flowRelationships": [
+          {
+            "from": "source_010",
+            "to": "sink_006",
+            "type": "DATA_FLOW"
+          }
+        ],
+        "modeledInputRoles": [
+          {
+            "name": "query-filter",
+            "argumentIndex": 0,
+            "propertyPath": []
+          }
+        ],
+        "apiProvenance": "package"
+      },
+      "ruleKnowledge": {
+        "supportedCondition": "Untrusted input affects a modeled document query filter.",
+        "supportedScope": "Separates query filter structure and selected scalar handling from write payloads."
+      },
+      "uncertainty": {
+        "runtimeConditions": "Driver behavior and runtime query shape affect impact.",
+        "notEstablished": "A changed query result or authentication bypass.",
+        "optionalEvidenceMissing": false
+      },
+      "evidenceSupport": {
+        "kind": "flow",
+        "relationshipStatus": "verified",
+        "graphPathStatus": "not-assessed",
+        "primary": {
+          "status": "available",
+          "evidenceId": "evidence_3_20_3_20_56"
+        },
+        "steps": [
+          {
+            "nodeId": "source_010",
+            "role": "source",
+            "file": "model.js",
+            "line": 20,
+            "crossesFileBoundary": false,
+            "bindingKind": null,
+            "parameterIndex": null,
+            "modeledOperations": [],
+            "callSite": null,
+            "evidence": {
+              "status": "available",
+              "evidenceId": "evidence_3_20_27_20_46"
+            }
+          },
+          {
+            "nodeId": "sink_006",
+            "role": "sink",
+            "file": "model.js",
+            "line": 20,
+            "crossesFileBoundary": false,
+            "bindingKind": null,
+            "parameterIndex": null,
+            "modeledOperations": [],
+            "callSite": null,
+            "evidence": {
+              "status": "available",
+              "evidenceId": "evidence_3_20_3_20_56"
+            }
+          }
+        ]
+      },
+      "evidenceIds": [
+        "evidence_3_20_3_20_56",
+        "evidence_3_20_27_20_46",
+        "evidence_3_14_1_14_9"
+      ]
+    },
+    {
+      "facts": {
+        "finding": {
+          "id": "finding_013",
+          "type": "MASS_ASSIGNMENT",
+          "severity": "HIGH",
+          "title": "Potential Mass Assignment",
+          "confidence": "MEDIUM",
+          "cweIds": [
+            "CWE-915"
+          ],
+          "detectionMethod": "ADVANCED",
+          "file": "model.js",
+          "line": 20,
+          "source": "request.body.changes",
+          "sink": "Record.findOneAndUpdate",
+          "route": "POST /records",
+          "routeIds": [
+            "route_003"
+          ],
+          "flow": {
+            "sourceId": "source_009",
+            "sinkId": "sink_006",
+            "nodeIds": [
+              "source_009",
+              "var_016",
+              "sink_006"
+            ]
+          },
+          "evidence": "Express request-body data can select fields in a Mongoose write payload without a modeled fixed-field projection."
+        },
+        "source": {
+          "id": "source_009",
+          "type": "HTTP_INPUT",
+          "expression": "request.body.changes",
+          "file": "model.js",
+          "line": 19,
+          "functionId": "func_005"
+        },
+        "sourceTrust": "express",
+        "sourceCategory": "body",
+        "sink": {
+          "id": "sink_006",
+          "type": "DOCUMENT_DATABASE",
+          "name": "Record.findOneAndUpdate",
+          "file": "model.js",
+          "line": 20,
+          "functionId": "func_005"
+        },
+        "function": {
+          "id": "func_005",
+          "name": null,
+          "file": "model.js",
+          "line": 14
+        },
+        "sourceFunction": {
+          "id": "func_005",
+          "name": null,
+          "file": "model.js",
+          "line": 14
+        },
+        "routes": [
+          {
+            "id": "route_003",
+            "method": "POST",
+            "path": "/records",
+            "file": "model.js",
+            "line": 14,
+            "handler": null
+          }
+        ],
+        "flowRelationships": [
+          {
+            "from": "source_009",
+            "to": "var_016",
+            "type": "ASSIGNMENT"
+          },
+          {
+            "from": "var_016",
+            "to": "sink_006",
+            "type": "DATA_FLOW"
+          }
+        ],
+        "modeledInputRoles": [
+          {
+            "name": "record-fields",
+            "argumentIndex": 1,
+            "propertyPath": []
+          }
+        ],
+        "apiProvenance": "package"
+      },
+      "ruleKnowledge": {
+        "supportedCondition": "Untrusted input can select fields in a modeled Mongoose write.",
+        "supportedScope": "Separates write field selection from filter or ordinary field-value taint."
+      },
+      "uncertainty": {
+        "runtimeConditions": "Schema, middleware and authorization affect actual writable fields.",
+        "notEstablished": "A privileged field write or authorization bypass.",
+        "optionalEvidenceMissing": false
+      },
+      "evidenceSupport": {
+        "kind": "flow",
+        "relationshipStatus": "verified",
+        "graphPathStatus": "not-assessed",
+        "primary": {
+          "status": "available",
+          "evidenceId": "evidence_3_20_3_20_56"
+        },
+        "steps": [
+          {
+            "nodeId": "source_009",
+            "role": "source",
+            "file": "model.js",
+            "line": 19,
+            "crossesFileBoundary": false,
+            "bindingKind": null,
+            "parameterIndex": null,
+            "modeledOperations": [],
+            "callSite": null,
+            "evidence": {
+              "status": "available",
+              "evidenceId": "evidence_3_19_11_19_18"
+            }
+          },
+          {
+            "nodeId": "var_016",
+            "role": "variable",
+            "file": "model.js",
+            "line": 19,
+            "crossesFileBoundary": false,
+            "bindingKind": "const",
+            "parameterIndex": null,
+            "modeledOperations": [
+              "EXPRESSION"
+            ],
+            "callSite": null,
+            "evidence": {
+              "status": "available",
+              "evidenceId": "evidence_3_19_11_19_18"
+            }
+          },
+          {
+            "nodeId": "sink_006",
+            "role": "sink",
+            "file": "model.js",
+            "line": 20,
+            "crossesFileBoundary": false,
+            "bindingKind": null,
+            "parameterIndex": null,
+            "modeledOperations": [],
+            "callSite": null,
+            "evidence": {
+              "status": "available",
+              "evidenceId": "evidence_3_20_3_20_56"
+            }
+          }
+        ]
+      },
+      "evidenceIds": [
+        "evidence_3_20_3_20_56",
+        "evidence_3_19_11_19_18",
+        "evidence_3_14_1_14_9"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "evidence_3_20_3_20_56",
+      "file": "model.js",
+      "startLine": 20,
+      "endLine": 20,
+      "content": "Record.findOneAndUpdate(request.body.filter, changes)",
+      "redacted": false
+    },
+    {
+      "id": "evidence_3_20_27_20_46",
+      "file": "model.js",
+      "startLine": 20,
+      "endLine": 20,
+      "content": "request.body.filter",
+      "redacted": false
+    },
+    {
+      "id": "evidence_3_19_11_19_18",
+      "file": "model.js",
+      "startLine": 19,
+      "endLine": 19,
+      "content": "changes",
+      "redacted": false
+    },
+    {
+      "id": "evidence_3_14_1_14_9",
+      "file": "model.js",
+      "startLine": 14,
+      "endLine": 14,
+      "content": "app.post",
+      "redacted": false
+    }
+  ]
+}

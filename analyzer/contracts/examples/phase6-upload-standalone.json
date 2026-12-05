@@ -1,0 +1,211 @@
+{
+  "schemaVersion": "2.0",
+  "project": {
+    "name": "upload-vulnerable"
+  },
+  "files": [
+    {
+      "path": "app.js",
+      "language": "JavaScript",
+      "status": "PARSED"
+    }
+  ],
+  "routes": [
+    {
+      "id": "route_001",
+      "method": "POST",
+      "path": "/documents",
+      "file": "app.js",
+      "line": 7,
+      "handler": "done"
+    },
+    {
+      "id": "route_002",
+      "method": "POST",
+      "path": "/archive",
+      "file": "app.js",
+      "line": 8,
+      "handler": "done"
+    },
+    {
+      "id": "route_003",
+      "method": "POST",
+      "path": "/batch",
+      "file": "app.js",
+      "line": 12,
+      "handler": "done"
+    }
+  ],
+  "functions": [
+    {
+      "id": "func_001",
+      "name": "done",
+      "file": "app.js",
+      "line": 6
+    },
+    {
+      "id": "func_002",
+      "name": "allow",
+      "file": "app.js",
+      "line": 11
+    }
+  ],
+  "sources": [],
+  "sinks": [],
+  "variables": [
+    {
+      "id": "var_001",
+      "name": "app",
+      "file": "app.js",
+      "line": 1
+    },
+    {
+      "id": "var_002",
+      "name": "multer",
+      "file": "app.js",
+      "line": 2
+    },
+    {
+      "id": "var_003",
+      "name": "options",
+      "file": "app.js",
+      "line": 4
+    },
+    {
+      "id": "var_004",
+      "name": "uploads",
+      "file": "app.js",
+      "line": 5
+    },
+    {
+      "id": "var_005",
+      "name": "disk",
+      "file": "app.js",
+      "line": 10
+    },
+    {
+      "id": "var_006",
+      "name": "allow",
+      "file": "app.js",
+      "line": 11
+    }
+  ],
+  "relationships": [
+    {
+      "from": "route_001",
+      "to": "func_001",
+      "type": "ROUTE_TO_FUNCTION"
+    },
+    {
+      "from": "route_002",
+      "to": "func_001",
+      "type": "ROUTE_TO_FUNCTION"
+    },
+    {
+      "from": "route_003",
+      "to": "func_001",
+      "type": "ROUTE_TO_FUNCTION"
+    }
+  ],
+  "findings": [
+    {
+      "id": "finding_001",
+      "type": "UNRESTRICTED_FILE_UPLOAD",
+      "severity": "HIGH",
+      "title": "Potential Unrestricted File Upload",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-434"
+      ],
+      "detectionMethod": "ADVANCED",
+      "file": "app.js",
+      "line": 7,
+      "source": null,
+      "sink": null,
+      "route": "POST /documents",
+      "routeIds": [
+        "route_001"
+      ],
+      "flow": null,
+      "evidence": "Multer configuration at line 5 uses default acceptance and writes accepted uploads to disk before downstream handlers. Visible size or count limits do not restrict accepted file types."
+    },
+    {
+      "id": "finding_002",
+      "type": "UNRESTRICTED_FILE_UPLOAD",
+      "severity": "HIGH",
+      "title": "Potential Unrestricted File Upload",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-434"
+      ],
+      "detectionMethod": "ADVANCED",
+      "file": "app.js",
+      "line": 8,
+      "source": null,
+      "sink": null,
+      "route": "POST /archive",
+      "routeIds": [
+        "route_002"
+      ],
+      "flow": null,
+      "evidence": "Multer configuration at line 5 uses default acceptance and writes accepted uploads to disk before downstream handlers. Visible size or count limits do not restrict accepted file types."
+    },
+    {
+      "id": "finding_003",
+      "type": "UNRESTRICTED_FILE_UPLOAD",
+      "severity": "HIGH",
+      "title": "Potential Unrestricted File Upload",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-434"
+      ],
+      "detectionMethod": "ADVANCED",
+      "file": "app.js",
+      "line": 12,
+      "source": null,
+      "sink": null,
+      "route": "POST /batch",
+      "routeIds": [
+        "route_003"
+      ],
+      "flow": null,
+      "evidence": "Multer configuration at line 12 uses an unconditional accept callback and writes accepted uploads to disk before downstream handlers. Visible size or count limits do not restrict accepted file types."
+    }
+  ],
+  "diagnostics": [],
+  "coverage": {
+    "status": "COMPLETE",
+    "enabledRuleIds": [
+      "SQL_INJECTION",
+      "COMMAND_INJECTION",
+      "CODE_EXECUTION",
+      "OPEN_REDIRECT",
+      "PATH_TRAVERSAL",
+      "SSRF",
+      "XSS",
+      "NOSQL_INJECTION",
+      "HARDCODED_CREDENTIALS",
+      "WEAK_CRYPTOGRAPHY",
+      "INSECURE_COOKIE_CONFIGURATION",
+      "INSECURE_JWT_VERIFICATION",
+      "ERROR_INFORMATION_EXPOSURE",
+      "INSECURE_RANDOMNESS",
+      "DISABLED_TLS_VERIFICATION",
+      "PROTOTYPE_POLLUTION",
+      "REDOS",
+      "MASS_ASSIGNMENT",
+      "UNSAFE_DESERIALIZATION",
+      "UNRESTRICTED_FILE_UPLOAD"
+    ]
+  },
+  "summary": {
+    "filesAnalyzed": 1,
+    "routesFound": 3,
+    "functionsFound": 2,
+    "sourcesFound": 0,
+    "sinksFound": 0,
+    "variablesFound": 6,
+    "relationshipsFound": 3,
+    "findingsFound": 3
+  }
+}

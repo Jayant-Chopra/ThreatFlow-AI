@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "1.0",
+  "scanId": "scan_001",
+  "status": "FAILED",
+  "provider": null,
+  "model": null,
+  "promptVersion": "v1",
+  "insights": [],
+  "report": null,
+  "error": {
+    "code": "AI_UNAVAILABLE",
+    "message": "AI generation unavailable; scan results remain available."
+  }
+}

@@ -1,0 +1,318 @@
+{
+  "schemaVersion": "2.0",
+  "project": {
+    "name": "phase5-cross-strategy"
+  },
+  "files": [
+    {
+      "path": "app.js",
+      "language": "JavaScript",
+      "status": "PARSED"
+    }
+  ],
+  "routes": [
+    {
+      "id": "route_001",
+      "method": "GET",
+      "path": "/fixture",
+      "file": "app.js",
+      "line": 3,
+      "handler": null
+    }
+  ],
+  "functions": [
+    {
+      "id": "func_001",
+      "name": null,
+      "file": "app.js",
+      "line": 3
+    }
+  ],
+  "sources": [
+    {
+      "id": "source_001",
+      "type": "HTTP_INPUT",
+      "expression": "request.query.code",
+      "file": "app.js",
+      "line": 4,
+      "functionId": "func_001"
+    },
+    {
+      "id": "source_002",
+      "type": "HTTP_INPUT",
+      "expression": "request.query.destination",
+      "file": "app.js",
+      "line": 5,
+      "functionId": "func_001"
+    },
+    {
+      "id": "source_003",
+      "type": "HTTP_INPUT",
+      "expression": "request.query.choice",
+      "file": "app.js",
+      "line": 8,
+      "functionId": "func_001"
+    },
+    {
+      "id": "source_004",
+      "type": "HTTP_INPUT",
+      "expression": "request.query.session",
+      "file": "app.js",
+      "line": 9,
+      "functionId": "func_001"
+    }
+  ],
+  "sinks": [
+    {
+      "id": "sink_001",
+      "type": "DANGEROUS_CODE_EXECUTION",
+      "name": "eval",
+      "file": "app.js",
+      "line": 4,
+      "functionId": "func_001"
+    },
+    {
+      "id": "sink_002",
+      "type": "HTTP_REDIRECT",
+      "name": "response.redirect",
+      "file": "app.js",
+      "line": 8,
+      "functionId": "func_001"
+    }
+  ],
+  "variables": [
+    {
+      "id": "var_001",
+      "name": "express",
+      "file": "app.js",
+      "line": 1
+    },
+    {
+      "id": "var_002",
+      "name": "app",
+      "file": "app.js",
+      "line": 2
+    },
+    {
+      "id": "var_003",
+      "name": "apiKey",
+      "file": "app.js",
+      "line": 4
+    },
+    {
+      "id": "var_004",
+      "name": "input",
+      "file": "app.js",
+      "line": 5
+    },
+    {
+      "id": "var_005",
+      "name": "first",
+      "file": "app.js",
+      "line": 6
+    },
+    {
+      "id": "var_006",
+      "name": "second",
+      "file": "app.js",
+      "line": 7
+    }
+  ],
+  "relationships": [
+    {
+      "from": "source_001",
+      "to": "sink_001",
+      "type": "DATA_FLOW"
+    },
+    {
+      "from": "source_002",
+      "to": "var_004",
+      "type": "ASSIGNMENT"
+    },
+    {
+      "from": "var_004",
+      "to": "var_005",
+      "type": "VARIABLE_TO_VARIABLE"
+    },
+    {
+      "from": "var_004",
+      "to": "var_006",
+      "type": "VARIABLE_TO_VARIABLE"
+    },
+    {
+      "from": "var_005",
+      "to": "sink_002",
+      "type": "DATA_FLOW"
+    },
+    {
+      "from": "var_006",
+      "to": "sink_002",
+      "type": "DATA_FLOW"
+    },
+    {
+      "from": "route_001",
+      "to": "func_001",
+      "type": "ROUTE_TO_FUNCTION"
+    },
+    {
+      "from": "func_001",
+      "to": "source_001",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_001",
+      "to": "source_002",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_001",
+      "to": "source_003",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_001",
+      "to": "source_004",
+      "type": "FUNCTION_TO_SOURCE"
+    },
+    {
+      "from": "func_001",
+      "to": "sink_001",
+      "type": "FUNCTION_TO_SINK"
+    },
+    {
+      "from": "func_001",
+      "to": "sink_002",
+      "type": "FUNCTION_TO_SINK"
+    }
+  ],
+  "findings": [
+    {
+      "id": "finding_001",
+      "type": "CODE_EXECUTION",
+      "severity": "HIGH",
+      "title": "Potential Dangerous Code Execution",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-95"
+      ],
+      "detectionMethod": "TAINT",
+      "file": "app.js",
+      "line": 4,
+      "source": "request.query.code",
+      "sink": "eval",
+      "route": "GET /fixture",
+      "routeIds": [
+        "route_001"
+      ],
+      "flow": {
+        "sourceId": "source_001",
+        "sinkId": "sink_001",
+        "nodeIds": [
+          "source_001",
+          "sink_001"
+        ]
+      },
+      "evidence": "Tainted HTTP input reaches eval as executable code."
+    },
+    {
+      "id": "finding_002",
+      "type": "OPEN_REDIRECT",
+      "severity": "MEDIUM",
+      "title": "Potential Open Redirect",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-601"
+      ],
+      "detectionMethod": "TAINT",
+      "file": "app.js",
+      "line": 8,
+      "source": "request.query.destination",
+      "sink": "response.redirect",
+      "route": "GET /fixture",
+      "routeIds": [
+        "route_001"
+      ],
+      "flow": {
+        "sourceId": "source_002",
+        "sinkId": "sink_002",
+        "nodeIds": [
+          "source_002",
+          "var_004",
+          "var_005",
+          "sink_002"
+        ]
+      },
+      "evidence": "Tainted HTTP input reaches an Express redirect destination without a verified relative destination guard."
+    },
+    {
+      "id": "finding_003",
+      "type": "HARDCODED_CREDENTIALS",
+      "severity": "HIGH",
+      "title": "Potential Hardcoded Credential",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-798"
+      ],
+      "detectionMethod": "PATTERN",
+      "file": "app.js",
+      "line": 4,
+      "source": null,
+      "sink": null,
+      "route": null,
+      "routeIds": [],
+      "flow": null,
+      "evidence": "A credential literal is present in the value assigned to apiKey. Value: [REDACTED]."
+    },
+    {
+      "id": "finding_004",
+      "type": "INSECURE_COOKIE_CONFIGURATION",
+      "severity": "MEDIUM",
+      "title": "Potential Insecure Cookie Configuration",
+      "confidence": "MEDIUM",
+      "cweIds": [
+        "CWE-614",
+        "CWE-1004"
+      ],
+      "detectionMethod": "CONFIGURATION",
+      "file": "app.js",
+      "line": 9,
+      "source": null,
+      "sink": null,
+      "route": null,
+      "routeIds": [],
+      "flow": null,
+      "evidence": "Express response.cookie configures a security-sensitive cookie: Secure is explicitly disabled; HttpOnly is explicitly disabled."
+    }
+  ],
+  "diagnostics": [],
+  "coverage": {
+    "status": "COMPLETE",
+    "enabledRuleIds": [
+      "SQL_INJECTION",
+      "COMMAND_INJECTION",
+      "CODE_EXECUTION",
+      "OPEN_REDIRECT",
+      "PATH_TRAVERSAL",
+      "SSRF",
+      "XSS",
+      "NOSQL_INJECTION",
+      "HARDCODED_CREDENTIALS",
+      "WEAK_CRYPTOGRAPHY",
+      "INSECURE_COOKIE_CONFIGURATION",
+      "INSECURE_JWT_VERIFICATION",
+      "ERROR_INFORMATION_EXPOSURE",
+      "INSECURE_RANDOMNESS",
+      "DISABLED_TLS_VERIFICATION"
+    ]
+  },
+  "summary": {
+    "filesAnalyzed": 1,
+    "routesFound": 1,
+    "functionsFound": 1,
+    "sourcesFound": 4,
+    "sinksFound": 2,
+    "variablesFound": 6,
+    "relationshipsFound": 13,
+    "findingsFound": 4
+  }
+}

@@ -1,0 +1,222 @@
+[
+  {
+    "id": "inventory-01",
+    "rule": "SQL_INJECTION",
+    "fixture": "phase8-unfamiliar.json",
+    "expected": "non-vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for Phase 8.1",
+    "reason": "PostgreSQL binds the input as a value in a static statement.",
+    "expectedFindingLocation": null,
+    "source": "const app = require('express')();\nconst db = require('pg');\napp.post('/inventory', (req, res) => {\n  db.query('SELECT label FROM inventory WHERE aisle = $1', [req.query.aisle]);\n});\n"
+  },
+  {
+    "id": "inventory-02",
+    "rule": "COMMAND_INJECTION",
+    "fixture": "phase8-unfamiliar.json",
+    "expected": "non-vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for Phase 8.1",
+    "reason": "The executable and arguments are fixed and shell interpretation is disabled.",
+    "expectedFindingLocation": null,
+    "source": "const app = require('express')();\nconst { spawn: start } = require('node:child_process');\napp.post('/inventory', (req, res) => {\n  start('node', ['--version'], { shell: false });\n});\n"
+  },
+  {
+    "id": "inventory-03",
+    "rule": "CODE_EXECUTION",
+    "fixture": "phase8-unfamiliar.json",
+    "expected": "non-vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for Phase 8.1",
+    "reason": "JSON.parse without a reviver parses data.",
+    "expectedFindingLocation": null,
+    "source": "const app = require('express')();\n\napp.post('/inventory', (req, res) => {\n  res.json(JSON.parse(req.body.metadata));\n});\n"
+  },
+  {
+    "id": "inventory-04",
+    "rule": "OPEN_REDIRECT",
+    "fixture": "phase8-unfamiliar.json",
+    "expected": "non-vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for Phase 8.1",
+    "reason": "The user chooses between two fixed local destinations.",
+    "expectedFindingLocation": null,
+    "source": "const app = require('express')();\n\napp.post('/inventory', (req, res) => {\n  const destination = req.query.view === 'graph' ? '/graph' : '/list'; res.redirect(303, destination);\n});\n"
+  },
+  {
+    "id": "inventory-05",
+    "rule": "PATH_TRAVERSAL",
+    "fixture": "phase8-unfamiliar.json",
+    "expected": "non-vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for Phase 8.1",
+    "reason": "The input selects between two fixed filenames.",
+    "expectedFindingLocation": null,
+    "source": "const app = require('express')();\nconst { readFileSync: read } = require('node:fs');\napp.post('/inventory', (req, res) => {\n  const selected = req.query.format === 'wide' ? 'wide.txt' : 'compact.txt'; read(selected);\n});\n"
+  },
+  {
+    "id": "inventory-06",
+    "rule": "SSRF",
+    "fixture": "phase8-unfamiliar.json",
+    "expected": "non-vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for Phase 8.1",
+    "reason": "The request input is a query parameter, while the outbound destination is fixed.",
+    "expectedFindingLocation": null,
+    "source": "const app = require('express')();\nconst client = require('axios');\napp.post('/inventory', (req, res) => {\n  client.get('https://catalog.example.invalid/items', { params: { tag: req.query.tag } });\n});\n"
+  },
+  {
+    "id": "inventory-07",
+    "rule": "XSS",
+    "fixture": "phase8-unfamiliar.json",
+    "expected": "non-vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for Phase 8.1",
+    "reason": "The response uses Express JSON serialization and does not render HTML.",
+    "expectedFindingLocation": null,
+    "source": "const app = require('express')();\n\napp.post('/inventory', (req, res) => {\n  res.json({ searchTerm: req.query.term });\n});\n"
+  },
+  {
+    "id": "inventory-08",
+    "rule": "NOSQL_INJECTION",
+    "fixture": "phase8-unfamiliar.json",
+    "expected": "non-vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for Phase 8.1",
+    "reason": "The filter is fixed. Request input occupies the projection slot.",
+    "expectedFindingLocation": null,
+    "source": "const app = require('express')();\nconst orm = require('mongoose'); const Catalog = orm.model('Catalog');\napp.post('/inventory', (req, res) => {\n  Catalog.findOne({ aisle: 4 }, req.query.fields);\n});\n"
+  },
+  {
+    "id": "inventory-09",
+    "rule": "HARDCODED_CREDENTIALS",
+    "fixture": "phase8-unfamiliar.json",
+    "expected": "non-vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for Phase 8.1",
+    "reason": "The credential comes from runtime configuration.",
+    "expectedFindingLocation": null,
+    "source": "const app = require('express')();\n\napp.post('/inventory', (req, res) => {\n  const password = process.env.INVENTORY_PASSWORD; res.json({ configured: Boolean(password) });\n});\n"
+  },
+  {
+    "id": "inventory-10",
+    "rule": "WEAK_CRYPTOGRAPHY",
+    "fixture": "phase8-unfamiliar.json",
+    "expected": "non-vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for Phase 8.1",
+    "reason": "The authenticated digest uses HMAC-SHA-384.",
+    "expectedFindingLocation": null,
+    "source": "const app = require('express')();\nconst { createHmac: sign } = require('node:crypto');\napp.post('/inventory', (req, res) => {\n  sign('sha384', process.env.CATALOG_INTEGRITY_KEY).update('inventory').digest('hex');\n});\n"
+  },
+  {
+    "id": "inventory-11",
+    "rule": "INSECURE_COOKIE_CONFIGURATION",
+    "fixture": "phase8-unfamiliar.json",
+    "expected": "non-vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for Phase 8.1",
+    "reason": "The session cookie explicitly enables all three modeled protections.",
+    "expectedFindingLocation": null,
+    "source": "const app = require('express')();\n\napp.post('/inventory', (req, res) => {\n  res.cookie('inventory_session', req.body.issued, { secure: true, httpOnly: true, sameSite: 'strict' });\n});\n"
+  },
+  {
+    "id": "inventory-12",
+    "rule": "INSECURE_JWT_VERIFICATION",
+    "fixture": "phase8-unfamiliar.json",
+    "expected": "non-vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for Phase 8.1",
+    "reason": "Claims are consumed after signature verification with a fixed algorithm constraint.",
+    "expectedFindingLocation": null,
+    "source": "const app = require('express')();\nconst { verify: validate } = require('jsonwebtoken');\napp.post('/inventory', (req, res) => {\n  const claims = validate(req.body.document, process.env.CATALOG_JWT_KEY, { algorithms: ['RS256'], audience: 'inventory' }); res.json({ owner: claims.sub });\n});\n"
+  },
+  {
+    "id": "inventory-13",
+    "rule": "ERROR_INFORMATION_EXPOSURE",
+    "fixture": "phase8-unfamiliar.json",
+    "expected": "non-vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for Phase 8.1",
+    "reason": "The exception stays in server logs and the response uses fixed public text.",
+    "expectedFindingLocation": null,
+    "source": "const app = require('express')();\n\napp.post('/inventory', (req, res) => {\n  try { JSON.parse(req.body.metadata); } catch (failure) { console.error(failure); res.status(400).json({ error: 'Invalid metadata' }); }\n});\n"
+  },
+  {
+    "id": "inventory-14",
+    "rule": "INSECURE_RANDOMNESS",
+    "fixture": "phase8-unfamiliar.json",
+    "expected": "non-vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for Phase 8.1",
+    "reason": "The security-sensitive value uses the Node cryptographic generator.",
+    "expectedFindingLocation": null,
+    "source": "const app = require('express')();\nconst { randomBytes: bytes } = require('node:crypto');\napp.post('/inventory', (req, res) => {\n  res.cookie('inventory_session', bytes(32).toString('hex'), { secure: true, httpOnly: true, sameSite: 'strict' });\n});\n"
+  },
+  {
+    "id": "inventory-15",
+    "rule": "DISABLED_TLS_VERIFICATION",
+    "fixture": "phase8-unfamiliar.json",
+    "expected": "non-vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for Phase 8.1",
+    "reason": "The custom trust configuration keeps rejection enabled.",
+    "expectedFindingLocation": null,
+    "source": "const app = require('express')();\nconst { request: send } = require('node:https');\napp.post('/inventory', (req, res) => {\n  const trust = { ca: process.env.CATALOG_CA, rejectUnauthorized: true }; send('https://catalog.example.invalid', trust);\n});\n"
+  },
+  {
+    "id": "inventory-16",
+    "rule": "PROTOTYPE_POLLUTION",
+    "fixture": "phase8-unfamiliar.json",
+    "expected": "non-vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for Phase 8.1",
+    "reason": "The property key is fixed and input controls only its value.",
+    "expectedFindingLocation": null,
+    "source": "const app = require('express')();\n\napp.post('/inventory', (req, res) => {\n  const record = { label: '' }; record.label = req.body.label; res.json(record);\n});\n"
+  },
+  {
+    "id": "inventory-17",
+    "rule": "REDOS",
+    "fixture": "phase8-unfamiliar.json",
+    "expected": "non-vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for Phase 8.1",
+    "reason": "The regex has bounded disjoint character classes. The source is statically analyzed only.",
+    "expectedFindingLocation": null,
+    "source": "const app = require('express')();\n\napp.post('/inventory', (req, res) => {\n  const containsCode = /^[A-Z]{2}[0-9]{3}$/.test(req.body.itemCode); res.json({ containsCode });\n});\n"
+  },
+  {
+    "id": "inventory-18",
+    "rule": "MASS_ASSIGNMENT",
+    "fixture": "phase8-unfamiliar.json",
+    "expected": "non-vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for Phase 8.1",
+    "reason": "The record payload selects a fixed attribute and never spreads the request object.",
+    "expectedFindingLocation": null,
+    "source": "const app = require('express')();\nconst odm = require('mongoose'); const Catalog = odm.model('Catalog');\napp.post('/inventory', (req, res) => {\n  const { displayName } = req.body; Catalog.create({ label: displayName });\n});\n"
+  },
+  {
+    "id": "inventory-19",
+    "rule": "UNSAFE_DESERIALIZATION",
+    "fixture": "phase8-unfamiliar.json",
+    "expected": "non-vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for Phase 8.1",
+    "reason": "The selected YAML schema limits decoding to data types.",
+    "expectedFindingLocation": null,
+    "source": "const app = require('express')();\nconst { load: readData, JSON_SCHEMA: dataSchema } = require('js-yaml');\napp.post('/inventory', (req, res) => {\n  res.json(readData(req.body.document, { schema: dataSchema }));\n});\n"
+  },
+  {
+    "id": "inventory-20",
+    "rule": "UNRESTRICTED_FILE_UPLOAD",
+    "fixture": "phase8-unfamiliar.json",
+    "expected": "non-vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for Phase 8.1",
+    "reason": "Verified Multer registration rejects all uploaded files.",
+    "expectedFindingLocation": null,
+    "source": "const app = require('express')();\nconst incoming = require('multer'); const reject = (_request, _file, finish) => finish(null, false);\napp.put('/intake', incoming({ dest: 'inventory', fileFilter: reject }).single('document'), (_req, res) => res.sendStatus(204));\n"
+  }
+]

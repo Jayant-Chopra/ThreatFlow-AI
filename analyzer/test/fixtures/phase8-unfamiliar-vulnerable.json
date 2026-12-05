@@ -1,0 +1,282 @@
+[
+  {
+    "id": "unfamiliar-positive-01",
+    "rule": "SQL_INJECTION",
+    "fixture": "phase8-unfamiliar-vulnerable.json",
+    "expected": "vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for final Phase 8 evaluation",
+    "reason": "The PostgreSQL text property builds statement structure from request input.",
+    "expectedFindingLocation": {
+      "file": "inventory.js",
+      "line": 5
+    },
+    "source": "const app = require('express')();\nconst db = require('pg');\napp.post('/catalog', (req, res) => {\nconst label = req.body.label;\ndb.query({ text: 'SELECT label FROM catalog WHERE label = ' + label });\n});\n"
+  },
+  {
+    "id": "unfamiliar-positive-02",
+    "rule": "COMMAND_INJECTION",
+    "fixture": "phase8-unfamiliar-vulnerable.json",
+    "expected": "vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for final Phase 8 evaluation",
+    "reason": "An untrusted executable string becomes a shell command with shell mode explicitly enabled.",
+    "expectedFindingLocation": {
+      "file": "inventory.js",
+      "line": 5
+    },
+    "source": "const app = require('express')();\nconst { spawn } = require('node:child_process');\napp.post('/catalog', (req, res) => {\nconst command = req.body.tool;\nspawn(command, [], { shell: true });\n});\n"
+  },
+  {
+    "id": "unfamiliar-positive-03",
+    "rule": "CODE_EXECUTION",
+    "fixture": "phase8-unfamiliar-vulnerable.json",
+    "expected": "vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for final Phase 8 evaluation",
+    "reason": "Node VM receives request data in its code argument.",
+    "expectedFindingLocation": {
+      "file": "inventory.js",
+      "line": 5
+    },
+    "source": "const app = require('express')();\nconst vm = require('node:vm');\napp.post('/catalog', (req, res) => {\nconst formula = req.body.formula;\nvm.runInNewContext(formula, {});\n});\n"
+  },
+  {
+    "id": "unfamiliar-positive-04",
+    "rule": "OPEN_REDIRECT",
+    "fixture": "phase8-unfamiliar-vulnerable.json",
+    "expected": "vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for final Phase 8 evaluation",
+    "reason": "The second argument of the redirect overload controls the destination.",
+    "expectedFindingLocation": {
+      "file": "inventory.js",
+      "line": 5
+    },
+    "source": "const app = require('express')();\n\napp.post('/catalog', (req, res) => {\nconst nextPage = req.body.next;\nres.redirect(307, nextPage);\n});\n"
+  },
+  {
+    "id": "unfamiliar-positive-05",
+    "rule": "PATH_TRAVERSAL",
+    "fixture": "phase8-unfamiliar-vulnerable.json",
+    "expected": "vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for final Phase 8 evaluation",
+    "reason": "A fixed prefix does not establish containment for a request-derived filesystem path.",
+    "expectedFindingLocation": {
+      "file": "inventory.js",
+      "line": 5
+    },
+    "source": "const app = require('express')();\nconst fs = require('node:fs');\napp.post('/catalog', (req, res) => {\nconst relative = req.body.document;\nfs.readFileSync('catalog/' + relative);\n});\n"
+  },
+  {
+    "id": "unfamiliar-positive-06",
+    "rule": "SSRF",
+    "fixture": "phase8-unfamiliar-vulnerable.json",
+    "expected": "vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for final Phase 8 evaluation",
+    "reason": "A timeout does not restrict the request-controlled outbound URL.",
+    "expectedFindingLocation": {
+      "file": "inventory.js",
+      "line": 5
+    },
+    "source": "const app = require('express')();\nconst axios = require('axios');\napp.post('/catalog', (req, res) => {\nconst target = req.body.endpoint;\naxios.get(target, { timeout: 500 });\n});\n"
+  },
+  {
+    "id": "unfamiliar-positive-07",
+    "rule": "XSS",
+    "fixture": "phase8-unfamiliar-vulnerable.json",
+    "expected": "vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for final Phase 8 evaluation",
+    "reason": "The response explicitly interprets concatenated unencoded input as HTML.",
+    "expectedFindingLocation": {
+      "file": "inventory.js",
+      "line": 5
+    },
+    "source": "const app = require('express')();\n\napp.post('/catalog', (req, res) => {\nconst caption = req.body.caption;\nres.type('html').send('<section>' + caption + '</section>');\n});\n"
+  },
+  {
+    "id": "unfamiliar-positive-08",
+    "rule": "NOSQL_INJECTION",
+    "fixture": "phase8-unfamiliar-vulnerable.json",
+    "expected": "vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for final Phase 8 evaluation",
+    "reason": "An explicit projection does not restrict the structure of the request-controlled first argument.",
+    "expectedFindingLocation": {
+      "file": "inventory.js",
+      "line": 5
+    },
+    "source": "const app = require('express')();\nconst Catalog = require('mongoose').model('Catalog', {});\napp.post('/catalog', (req, res) => {\nconst filter = req.body.selector;\nCatalog.find(filter, { label: 1 });\n});\n"
+  },
+  {
+    "id": "unfamiliar-positive-09",
+    "rule": "HARDCODED_CREDENTIALS",
+    "fixture": "phase8-unfamiliar-vulnerable.json",
+    "expected": "vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for final Phase 8 evaluation",
+    "reason": "An environment reference still allows a statically supplied password fallback.",
+    "expectedFindingLocation": {
+      "file": "inventory.js",
+      "line": 5
+    },
+    "source": "const app = require('express')();\n\napp.post('/catalog', (req, res) => {\nconst config = { password: process.env.CATALOG_PASSWORD || 'synthetic-inert-catalog-fallback' };\nres.json({ configured: Boolean(config.password) });\n});\n"
+  },
+  {
+    "id": "unfamiliar-positive-10",
+    "rule": "WEAK_CRYPTOGRAPHY",
+    "fixture": "phase8-unfamiliar-vulnerable.json",
+    "expected": "vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for final Phase 8 evaluation",
+    "reason": "The HMAC algorithm is selected through a static alias in an authentication context.",
+    "expectedFindingLocation": {
+      "file": "inventory.js",
+      "line": 5
+    },
+    "source": "const app = require('express')();\nconst { createHmac: authenticate } = require('node:crypto');\napp.post('/catalog', (req, res) => {\nconst algorithm = 'md5';\nauthenticate(algorithm, process.env.CATALOG_INTEGRITY_KEY).update('catalog').digest('hex');\n});\n"
+  },
+  {
+    "id": "unfamiliar-positive-11",
+    "rule": "INSECURE_COOKIE_CONFIGURATION",
+    "fixture": "phase8-unfamiliar-vulnerable.json",
+    "expected": "vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for final Phase 8 evaluation",
+    "reason": "The policy explicitly disables HttpOnly for a session cookie.",
+    "expectedFindingLocation": {
+      "file": "inventory.js",
+      "line": 5
+    },
+    "source": "const app = require('express')();\n\napp.post('/catalog', (req, res) => {\nconst policy = { secure: true, httpOnly: false, sameSite: 'strict' };\nres.cookie('sessionId', req.body.session, policy);\n});\n"
+  },
+  {
+    "id": "unfamiliar-positive-12",
+    "rule": "INSECURE_JWT_VERIFICATION",
+    "fixture": "phase8-unfamiliar-vulnerable.json",
+    "expected": "vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for final Phase 8 evaluation",
+    "reason": "Decoded claims are assigned to authenticated request identity without verification.",
+    "expectedFindingLocation": {
+      "file": "inventory.js",
+      "line": 4
+    },
+    "source": "const app = require('express')();\nconst { decode: readClaims } = require('jsonwebtoken');\napp.post('/catalog', (req, res) => {\nconst claims = readClaims(req.headers.authorization);\nreq.user = claims;\n});\n"
+  },
+  {
+    "id": "unfamiliar-positive-13",
+    "rule": "ERROR_INFORMATION_EXPOSURE",
+    "fixture": "phase8-unfamiliar-vulnerable.json",
+    "expected": "vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for final Phase 8 evaluation",
+    "reason": "The client response contains an alias of a caught internal stack trace.",
+    "expectedFindingLocation": {
+      "file": "inventory.js",
+      "line": 6
+    },
+    "source": "const app = require('express')();\n\napp.post('/catalog', (req, res) => {\ntry { JSON.parse(req.body.metadata); } catch (problem) {\n  const detail = problem.stack;\n  res.status(400).json({ details: detail });\n}\n});\n"
+  },
+  {
+    "id": "unfamiliar-positive-14",
+    "rule": "INSECURE_RANDOMNESS",
+    "fixture": "phase8-unfamiliar-vulnerable.json",
+    "expected": "vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for final Phase 8 evaluation",
+    "reason": "The password-reset response exposes a security value derived through arithmetic from Math.random.",
+    "expectedFindingLocation": {
+      "file": "inventory.js",
+      "line": 5
+    },
+    "source": "const app = require('express')();\n\napp.post('/catalog', (req, res) => {\nconst suffix = Math.floor(Math.random() * 10000);\nres.json({ resetToken: String(suffix) });\n});\n"
+  },
+  {
+    "id": "unfamiliar-positive-15",
+    "rule": "DISABLED_TLS_VERIFICATION",
+    "fixture": "phase8-unfamiliar-vulnerable.json",
+    "expected": "vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for final Phase 8 evaluation",
+    "reason": "An aliased options object disables rejection in the TLS client's positional overload.",
+    "expectedFindingLocation": {
+      "file": "inventory.js",
+      "line": 5
+    },
+    "source": "const app = require('express')();\nconst tls = require('node:tls');\napp.post('/catalog', (req, res) => {\nconst flags = { rejectUnauthorized: false };\ntls.connect(443, 'catalog.example.invalid', flags);\n});\n"
+  },
+  {
+    "id": "unfamiliar-positive-16",
+    "rule": "PROTOTYPE_POLLUTION",
+    "fixture": "phase8-unfamiliar-vulnerable.json",
+    "expected": "vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for final Phase 8 evaluation",
+    "reason": "A dynamic request-derived key writes to an alias of a shared prototype.",
+    "expectedFindingLocation": {
+      "file": "inventory.js",
+      "line": 6
+    },
+    "source": "const app = require('express')();\n\napp.post('/catalog', (req, res) => {\nconst shared = Object.prototype;\nconst field = req.body.field;\nshared[field] = 'catalog';\n});\n"
+  },
+  {
+    "id": "unfamiliar-positive-17",
+    "rule": "REDOS",
+    "fixture": "phase8-unfamiliar-vulnerable.json",
+    "expected": "vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for final Phase 8 evaluation",
+    "reason": "Nested ambiguous repetition is evaluated on a request-derived value with no shown input bound.",
+    "expectedFindingLocation": {
+      "file": "inventory.js",
+      "line": 5
+    },
+    "source": "const app = require('express')();\n\napp.post('/catalog', (req, res) => {\nconst input = req.body.reference;\n/^(q+)+$/.exec(input);\n});\n"
+  },
+  {
+    "id": "unfamiliar-positive-18",
+    "rule": "MASS_ASSIGNMENT",
+    "fixture": "phase8-unfamiliar-vulnerable.json",
+    "expected": "vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for final Phase 8 evaluation",
+    "reason": "The fixed filter is separate from an update payload whose nested field selection comes from request spread.",
+    "expectedFindingLocation": {
+      "file": "inventory.js",
+      "line": 5
+    },
+    "source": "const app = require('express')();\nconst Catalog = require('mongoose').model('Catalog', {});\napp.post('/catalog', (req, res) => {\nconst changes = req.body;\nCatalog.updateOne({ label: 'catalog' }, { $set: { ...changes } });\n});\n"
+  },
+  {
+    "id": "unfamiliar-positive-19",
+    "rule": "UNSAFE_DESERIALIZATION",
+    "fixture": "phase8-unfamiliar-vulnerable.json",
+    "expected": "vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for final Phase 8 evaluation",
+    "reason": "The loader receives request data under a statically extended schema that supports executable reconstruction.",
+    "expectedFindingLocation": {
+      "file": "inventory.js",
+      "line": 5
+    },
+    "source": "const app = require('express')();\nconst yaml = require('js-yaml'); const extensions = require('js-yaml-js-types');\napp.post('/catalog', (req, res) => {\nconst options = { schema: yaml.DEFAULT_SCHEMA.extend(extensions.all) };\nyaml.load(req.body.metadata, options);\n});\n"
+  },
+  {
+    "id": "unfamiliar-positive-20",
+    "rule": "UNRESTRICTED_FILE_UPLOAD",
+    "fixture": "phase8-unfamiliar-vulnerable.json",
+    "expected": "vulnerable",
+    "scope": "supported",
+    "provenance": "same-development, separately authored for final Phase 8 evaluation",
+    "reason": "The registered aliased disk middleware caps file count while accepting any type.",
+    "expectedFindingLocation": {
+      "file": "inventory.js",
+      "line": 5
+    },
+    "source": "const app = require('express')();\nconst incoming = require('multer');\nconst options = { storage: incoming.diskStorage({ destination: 'fixture-storage' }) };\nconst handle = incoming(options).array('document', 1);\napp.patch('/attachments', handle, (_req, res) => res.sendStatus(204));\n"
+  }
+]
