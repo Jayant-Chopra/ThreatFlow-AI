@@ -1,63 +1,63 @@
 # @threatflow/graph-engine
 
-The **Attack Graph & Risk Engine** for ThreatFlow AI.
+The **Attack Graph & Risk Engine** for ThreatFlow AI (`schemaVersion: "2.0"`).
 
-It ingests static analysis findings and code topology from the Phase 1 AST Analyzer (Schema 1.0) and generates:
-1. **Directed Attack Graphs (DAG)** formatted for React Flow with deterministic hierarchical layout coordinates.
-2. **End-to-End Attack Paths** tracing vulnerability chains: `Route ➔ Controller Handler ➔ Input Source ➔ Variable Propagation ➔ Vulnerable Sink`.
-3. **Deterministic Risk Scoring** based on an explainable OWASP-style Impact (1–3) × Exposure (1–3) matrix.
-4. **Graph Centrality Chokepoint Remediation** using greedy set-cover to identify the minimum set of code fixes required to eliminate all attack paths.
-
----
-
-## Architecture Overview
-
-```
-                        [ Phase 1 Analyzer Output (Schema 1.0) ]
-                                          │
-                                          ▼
-                                ┌──────────────────┐
-                                │   graphBuilder   │ ── Schema validation & Adjacency lists
-                                └──────────────────┘
-                                          │
-                                          ▼
-                                ┌──────────────────┐
-                                │   pathAnalyzer   │ ── Reverse BFS data-flow traversal & Route linking
-                                └──────────────────┘
-                                          │
-                                          ▼
-                                ┌──────────────────┐
-                                │    riskScorer    │ ── Impact (1-3) x Exposure (1-3) evaluation
-                                └──────────────────┘
-                                          │
-                                          ▼
-                                ┌──────────────────┐
-                                │ chokepointEngine │ ── Greedy set-cover over fixable sinks & sources
-                                └──────────────────┘
-                                          │
-                                          ▼
-                                ┌──────────────────┐
-                                │   layoutEngine   │ ── Hierarchical column coordinates for React Flow
-                                └──────────────────┘
-                                          │
-                                          ▼
-                         [ Unified React Flow & Graph Payload ]
-```
+It consumes static analysis output adhering to ThreatFlow Analyzer Schema 2.0 (`contracts/threatflow-contracts/schemas/analyzer.schema.json`) and produces strictly validated Graph Schema 2.0 output (`contracts/threatflow-contracts/schemas/graph.schema.json`):
+1. **React Flow Graph (`nodes`, `edges`)**: Typed entity and finding nodes (`route`, `function`, `source`, `variable`, `sink`, `finding`) with deterministic non-overlapping column positions and relationship-backed edges (`SINK_TO_FINDING` plus validated analyzer relationships).
+2. **Evidence-Backed Attack Paths (`attackPaths`)**: Ordered `nodeIds` and adjacent `edgeIds` constructed strictly from `finding.flow.nodeIds` and grounded `ROUTE_TO_FUNCTION` → `FUNCTION_TO_SOURCE` links (supporting multiple routes, `routeId: null` when unknown, and never guessing by file/line proximity).
+3. **Disjoint Finding Classification (`standaloneFindingIds`, `unresolvedFindingIds`)**: Separates flowless findings (`PATTERN`, `CONFIGURATION`, standalone `ADVANCED`) from findings whose expected flow or references could not be validated.
+4. **Deterministic Risk Summary (`riskSummary`)**: Severity counts (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`), maximum `overallSeverity` (`null` when zero findings), `findingCount`, and `attackPathCount`.
+5. **Shared Chokepoints (`chokepoints`)**: Internal nodes (`function`, `source`, `variable`, `sink`) shared across at least two distinct attack paths, excluding route entry and finding endpoints.
 
 ---
 
-## Getting Started
+## Architecture
 
-### Prerequisites
-- Node.js 18 or later
+```
+                  [ Analyzer Output (Schema 2.0) ]
+                                 │
+                                 ▼
+                       ┌──────────────────┐
+                       │   graphBuilder   │ ── Schema 2.0 validation, ID maps, finding nodes & edges
+                       └──────────────────┘
+                                 │
+                                 ▼
+                       ┌──────────────────┐
+                       │   pathAnalyzer   │ ── Flow & route validation, standalone/unresolved split
+                       └──────────────────┘
+                                 │
+                                 ▼
+                       ┌──────────────────┐
+                       │    riskScorer    │ ── Deterministic severity ranking & finding counts
+                       └──────────────────┘
+                                 │
+                                 ▼
+                       ┌──────────────────┐
+                       │ chokepointEngine │ ── Shared internal nodes across >= 2 attack paths
+                       └──────────────────┘
+                                 │
+                                 ▼
+                       ┌──────────────────┐
+                       │   layoutEngine   │ ── Non-overlapping column coordinates
+                       └──────────────────┘
+                                 │
+                                 ▼
+                  [ Graph Output (Schema 2.0) ]
+```
 
-### Running Tests
-Execute the full unit and integration test suite:
+---
+
+## Running Tests
+
+Requires Node.js 18 or later:
+
 ```bash
+cd graph-engine
 npm test
 ```
 
-Watch mode for development:
+Watch mode:
+
 ```bash
 npm run test:watch
 ```
@@ -67,24 +67,15 @@ npm run test:watch
 ## API Reference
 
 ### `analyzeAttackGraph(analyzerOutput)`
-Primary entry point consumed by the backend Express API.
+Consumes validated Analyzer 2.0 JSON and returns:
+- `schemaVersion`: `"2.0"`
+- `nodes`: React Flow nodes (`id`, `type`, `data: { label, entityId, severity }`, `position`)
+- `edges`: React Flow edges (`id`, `source`, `target`, `type: "default"`, `data: { relationshipType }`)
+- `attackPaths`: Sorted paths (`id`, `findingId`, `routeId`, `nodeIds`, `edgeIds`, `severity`)
+- `standaloneFindingIds`: IDs of standalone findings with no flow
+- `unresolvedFindingIds`: IDs of findings whose expected flow or route references failed validation
+- `riskSummary`: `{ severityCounts, overallSeverity, findingCount, attackPathCount }`
+- `chokepoints`: `[{ nodeId, attackPathIds, pathCount }]`
 
-- **Parameters**: `analyzerOutput` (`Object`) — JSON adhering to ThreatFlow Schema 1.0.
-- **Returns**: `Object` containing:
-  - `graph.nodes`: React Flow node array with categories, labels, and pre-calculated layout positions.
-  - `graph.edges`: React Flow edge array with smoothstep rendering and animated attack path indicators.
-  - `attackPaths`: Ranked array of attack paths with step-by-step traversal chains and evidence.
-  - `chokepoints`: Primary chokepoint recommendation and cumulative set-cover remediation plan.
-  - `riskSummary`: Overall security posture and risk distribution breakdown.
-  - `diagnostics`: Unresolved findings or dropped transport relationships (if any).
-
----
-
-## Verification & Test Suite
-
-The test suite contains 33 automated tests validating:
-- Exact schema compliance and rejection of duplicate IDs.
-- Deterministic path traversal without false positives on safe code.
-- Proper cross-file route resolution (`routes/` to `controllers/`).
-- Accurate mathematical risk scoring without heuristic drift.
-- Full end-to-end integration across real multi-file projects (`analyzer/test-project`).
+### `buildAiPathContext(graphOutput, findingId)`
+Returns `{ findingId, attackPaths, riskSummary }` linking a finding to its attack paths for backend AI prompt context (`ai-input.schema.json`).

@@ -139,36 +139,23 @@ function buildAdjacency(entityMap, relationships) {
 /**
  * Human-readable label for an entity. Uses analyzer values as-is.
  * @param {Object} entity
- * @returns {{ label: string, badge: string }}
+ * @returns {string}
  */
 function describeEntity(entity) {
   switch (entity.entityCategory) {
     case 'ROUTE':
-      return {
-        label: `${entity.method} ${entity.path === null ? '(dynamic path)' : entity.path}`,
-        badge: 'ROUTE'
-      };
+      return `${entity.method} ${entity.path === null ? '(dynamic path)' : entity.path}`;
     case 'FUNCTION':
-      return { label: entity.name ? `${entity.name}()` : 'Anonymous handler', badge: 'FUNCTION' };
+      return entity.name ? `${entity.name}()` : 'Anonymous handler';
     case 'SOURCE':
-      return { label: entity.expression, badge: entity.type };
+      return entity.expression;
     case 'VARIABLE':
-      return { label: entity.name, badge: 'VARIABLE' };
+      return entity.name;
     case 'SINK':
-      return { label: entity.name, badge: entity.type };
+      return entity.name;
     default:
-      return { label: entity.id, badge: entity.entityCategory };
+      return entity.id;
   }
-}
-
-/**
- * Formats a `file:line` location, or null when the analyzer gave no location.
- * @param {Object} entity
- * @returns {string|null}
- */
-function formatLocation(entity) {
-  if (!entity || !entity.file) return null;
-  return entity.line ? `${entity.file}:${entity.line}` : entity.file;
 }
 
 /**
@@ -181,13 +168,11 @@ function buildNodes(entityMap) {
   const nodes = [];
 
   for (const entity of entityMap.values()) {
-    const { label } = describeEntity(entity);
-
     nodes.push({
       id: entity.id,
       type: NODE_TYPES[entity.entityCategory],
       data: {
-        label,
+        label: describeEntity(entity),
         entityId: entity.id,
         severity: null
       },
@@ -284,7 +269,6 @@ function buildGraphModel(analyzerOutput) {
   }
 
   return {
-    analyzerSchemaVersion: analyzerOutput.schemaVersion,
     entityMap,
     adjacency,
     edgeIndex,
@@ -309,6 +293,5 @@ module.exports = {
   buildEdges,
   buildFindingEdges,
   buildGraphModel,
-  describeEntity,
-  formatLocation
+  describeEntity
 };

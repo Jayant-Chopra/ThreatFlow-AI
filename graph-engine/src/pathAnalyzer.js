@@ -22,6 +22,7 @@
 const { DATA_FLOW_TYPES } = require('./graphBuilder');
 
 const STANDALONE_METHODS = new Set(['PATTERN', 'CONFIGURATION', 'ADVANCED']);
+const VALID_SEVERITIES = new Set(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']);
 
 function byId(a, b) {
   return a < b ? -1 : a > b ? 1 : 0;
@@ -139,7 +140,12 @@ function extractAttackPaths(graphModel) {
       continue;
     }
 
-    // 2. Validate explicit flow.nodeIds and edge adjacency
+    // 2. Validate explicit flow.nodeIds, severity, and edge adjacency
+    if (!VALID_SEVERITIES.has(finding.severity)) {
+      unresolvedFindingIds.push(finding.id);
+      continue;
+    }
+
     const validatedFlow = validateFlowChain(finding, entityMap, edgeIndex, adjacency);
     if (!validatedFlow) {
       unresolvedFindingIds.push(finding.id);
@@ -147,6 +153,7 @@ function extractAttackPaths(graphModel) {
     }
 
     const { flowNodeIds, flowEdgeIds, sinkToFindingEdgeId } = validatedFlow;
+    const flowNodeSet = new Set(flowNodeIds);
     const sourceId = flowNodeIds[0];
 
     // 3. Resolve routes grounded in analyzer relationships
@@ -166,7 +173,7 @@ function extractAttackPaths(graphModel) {
     const validatedRoutePaths = [];
     for (const routeId of uniqueRouteIds) {
       const routeLink = findValidatedRouteLink(routeId, sourceId, adjacency, entityMap);
-      if (routeLink) {
+      if (routeLink && !flowNodeSet.has(routeId) && !flowNodeSet.has(routeLink.funcId)) {
         validatedRoutePaths.push({
           routeId,
           nodeIds: [routeId, routeLink.funcId, ...flowNodeIds, finding.id],

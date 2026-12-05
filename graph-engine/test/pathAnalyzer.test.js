@@ -245,3 +245,13 @@ test('mixed routeIds keep only grounded routes and skip unlinked routes', () => 
   assert.equal(paths.length, 1);
   assert.equal(paths[0].routeId, 'r1');
 });
+
+test('flow finding with invalid severity goes to unresolvedFindingIds instead of emitting invalid schema', () => {
+  const base = singleSqlInjection();
+  const { paths, unresolvedFindingIds } = run({
+    ...base,
+    findings: [{ ...base.findings[0], severity: 'UNKNOWN' }]
+  });
+  assert.equal(paths.length, 0);
+  assert.deepEqual(unresolvedFindingIds, ['finding_001']);
+});
