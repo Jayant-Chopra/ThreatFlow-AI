@@ -6,3 +6,4 @@ npm-debug.log*
 prisma/*.db
 prisma/*.db-journal
 coverage/
+../node_modules
