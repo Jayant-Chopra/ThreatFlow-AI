@@ -21,6 +21,10 @@ model Scan {
   projectId   String
   status      String
   summary     String?
+  analyzer    Json?
+  graph       Json?
+  completedAt DateTime?
+  error       Json?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   project     Project   @relation(fields: [projectId], references: [id])
@@ -34,10 +38,11 @@ model Finding {
   severity    String
   file        String
   line        Int
-  source      String
-  sink        String
+  source      String?
+  sink        String?
   route       String?
-  evidence   String?
+  evidence    String?
+  title       String?
   createdAt   DateTime @default(now())
   scan        Scan     @relation(fields: [scanId], references: [id])
 }

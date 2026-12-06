@@ -1,192 +1,232 @@
 const express = require('express');
 const multer = require('multer');
 const path = require('node:path');
-const { analyzeProject, analyzeAttackGraph, buildGraphFromFindings } = require('../services/mockAnalyzer');
-const { createProject, createScan, createFinding, getScanById, listFindingsByScanId } = require('../services/store');
-const { getUploadRoot, extractUploadedProject } = require('../services/uploadService');
 
-const DEFAULT_PROJECT_PATH = path.resolve(__dirname, '../../demo-vuln-app');
+const { analyzeProject, analyzeAttackGraph, buildGraphFromFindings } = require('../services/mockAnalyzer');
+const {
+  createProject,
+  registerBuiltInProjects,
+  getProjectById,
+  listProjects,
+  createScan,
+  completeScan,
+  failScan,
+  markScanRunning,
+  getScanById,
+  listScans,
+  listFindingsByScanId,
+} = require('../services/store');
+const { getUploadRoot, extractUploadedProject } = require('../services/uploadService');
 
 const router = express.Router();
 const upload = multer({
   dest: getUploadRoot(),
   limits: { fileSize: 50 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
-    const allowedExtensions = ['.zip', '.js', '.json'];
     const ext = path.extname(file.originalname).toLowerCase();
-    if (allowedExtensions.includes(ext) || file.mimetype.startsWith('application/')) {
+    if (ext === '.zip' || ext === '.js' || ext === '.json') {
       cb(null, true);
-      return;
+    } else {
+      cb(new Error('Unsupported file type. Please upload a ZIP archive or JavaScript project file.'));
     }
-    cb(new Error('Unsupported file type. Please upload a ZIP archive or project file.'));
   },
 });
+
+const builtInProjects = [
+  { name: 'Express AST Test Suite', projectName: 'test-project', uploadPath: path.resolve(__dirname, '../../../analyzer/test-project') },
+  { name: 'Demo Vulnerable App', projectName: 'demo-vuln-app', uploadPath: path.resolve(__dirname, '../../demo-vuln-app') },
+  { name: 'Safe Clean Pipeline', projectName: 'pipeline-safe', uploadPath: path.resolve(__dirname, '../../../analyzer/test-project/safe') },
+];
+registerBuiltInProjects(builtInProjects);
+
+function sendError(res, status, code, message, details = null) {
+  return res.status(status).json({
+    error: {
+      code,
+      message,
+      ...(details ? { details } : {}),
+    },
+  });
+}
+
+function toClientScan(scan) {
+  if (!scan) return null;
+  return {
+    id: scan.id,
+    status: scan.status,
+    createdAt: scan.createdAt,
+    completedAt: scan.completedAt,
+    analyzer: scan.status === 'COMPLETED' ? scan.analyzer : null,
+    graph: scan.status === 'COMPLETED' ? scan.graph : null,
+    error: scan.error,
+  };
+}
+
+function executeScan(scanId, project) {
+  setImmediate(() => {
+    try {
+      markScanRunning(scanId);
+      const projectName = project.name;
+      const analyzerOutput = analyzeProject({ projectName, projectPath: project.uploadPath });
+      if (!analyzerOutput || analyzerOutput.schemaVersion !== '2.0' || !Array.isArray(analyzerOutput.findings)) {
+        throw new Error('Analyzer returned an incompatible or malformed output payload.');
+      }
+
+      const graph = analyzeAttackGraph(analyzerOutput);
+      completeScan(scanId, {
+        analyzer: analyzerOutput,
+        graph,
+        summary: `Scan completed for ${projectName}`,
+      });
+    } catch (error) {
+      failScan(scanId, error);
+    }
+  });
+}
+
+function executeScanSynchronously(project) {
+  const analyzerOutput = analyzeProject({ projectName: project.name, projectPath: project.uploadPath });
+  if (!analyzerOutput || analyzerOutput.schemaVersion !== '2.0' || !Array.isArray(analyzerOutput.findings)) {
+    throw new Error('Analyzer returned an incompatible or malformed output payload.');
+  }
+
+  const graph = analyzeAttackGraph(analyzerOutput);
+  const scan = createScan({ projectId: project.id, status: 'COMPLETED' });
+  completeScan(scan.id, {
+    analyzer: analyzerOutput,
+    graph,
+    summary: `Scan completed for ${project.name}`,
+  });
+  return getScanById(scan.id);
+}
 
 router.get('/health', (req, res) => {
   res.json({ status: 'ok', service: 'ThreatFlow AI backend' });
 });
 
-router.post('/upload', upload.single('project'), async (req, res) => {
+router.get('/projects', (req, res) => {
+  res.json({ projects: listProjects() });
+});
+
+router.post('/projects/upload', upload.single('file'), (req, res) => {
   try {
-    if (!req.file) {
-      return res.status(400).json({ error: 'No project file uploaded.' });
-    }
+    if (!req.file) return sendError(res, 400, 'INVALID_UPLOAD', 'No project file uploaded.');
 
-    const projectName = req.body?.projectName || path.basename(req.file.originalname, path.extname(req.file.originalname));
-    const extractedProject = extractUploadedProject(req.file, projectName);
-
+    const projectName = req.body?.name || req.body?.projectName || path.basename(req.file.originalname, path.extname(req.file.originalname));
+    const extracted = extractUploadedProject(req.file, projectName);
     const project = createProject({
       name: projectName,
-      uploadPath: extractedProject.projectPath,
+      uploadPath: extracted.projectPath,
+      source: 'upload',
     });
 
-    const analyzerOutput = analyzeProject({ projectName, projectPath: extractedProject.projectPath });
-    const graphResult = analyzeAttackGraph(analyzerOutput);
-
-    const scan = createScan({
-      projectId: project.id,
-      status: 'completed',
-      summary: `Scan completed for ${projectName}`,
-      graph: graphResult.graph,
-      attackPaths: graphResult.attackPaths,
-      riskSummary: graphResult.riskSummary,
-      chokepoints: graphResult.chokepoints,
-      diagnostics: graphResult.diagnostics,
-    });
-
-    const findings = (analyzerOutput.findings || []).map((finding) =>
-      createFinding({
-        scanId: scan.id,
-        type: finding.type,
-        severity: finding.severity,
-        file: finding.file,
-        line: finding.line,
-        source: finding.source,
-        sink: finding.sink,
-        route: finding.route || null,
-        evidence: finding.evidence || null,
-        title: finding.title || null,
-      })
-    );
-
-    return res.status(201).json({
-      message: 'Project uploaded and analyzed successfully.',
-      projectId: project.id,
-      projectName,
-      projectPath: extractedProject.projectPath,
-      scanId: scan.id,
-      findings,
-      graph: graphResult.graph,
-      attackPaths: graphResult.attackPaths,
-      riskSummary: graphResult.riskSummary,
-      chokepoints: graphResult.chokepoints,
-      diagnostics: graphResult.diagnostics,
-    });
+    res.status(201).json({ id: project.id, name: project.name });
   } catch (error) {
-    return res.status(500).json({
-      error: 'Upload and scan failed',
-      message: error.message,
-    });
+    sendError(res, 500, 'UPLOAD_FAILED', 'Project upload failed.', error.message);
   }
 });
 
-router.post('/scan', async (req, res) => {
-  try {
-    const projectName = req.body?.projectName || 'demo-project';
-    const projectPath = req.body?.projectPath || DEFAULT_PROJECT_PATH;
-    const analyzerOutput = req.body?.analyzerOutput || analyzeProject({ projectName, projectPath });
-    const graphResult = analyzeAttackGraph(analyzerOutput);
+router.post('/scan', (req, res) => {
+  const project = getProjectById(req.body?.projectId);
 
-    const project = createProject({
-      name: projectName,
-      uploadPath: projectPath,
-    });
+  if (!project) {
+    if (req.body?.projectPath || req.body?.projectName) {
+      const projectName = req.body.projectName || 'demo-project';
+      const projectPath = req.body.projectPath;
+      const legacyProject = createProject({ name: projectName, uploadPath: projectPath, source: 'legacy-request' });
+      const legacyScan = executeScanSynchronously(legacyProject);
 
-    const scan = createScan({
-      projectId: project.id,
-      status: 'completed',
-      summary: `Scan completed for ${projectName}`,
-      graph: graphResult.graph,
-      attackPaths: graphResult.attackPaths,
-      riskSummary: graphResult.riskSummary,
-      chokepoints: graphResult.chokepoints,
-      diagnostics: graphResult.diagnostics,
-    });
+      return res.status(201).json({
+        id: legacyScan.id,
+        projectId: legacyProject.id,
+        status: legacyScan.status,
+        summary: legacyScan.summary,
+        findings: legacyScan.analyzer?.findings || [],
+        graph: legacyScan.graph,
+        attackPaths: legacyScan.graph?.attackPaths || [],
+        riskSummary: legacyScan.graph?.riskSummary || null,
+        chokepoints: legacyScan.graph?.chokepoints || [],
+        diagnostics: legacyScan.analyzer?.diagnostics || [],
+      });
+    }
 
-    const findings = (analyzerOutput.findings || []).map((finding) =>
-      createFinding({
-        scanId: scan.id,
-        type: finding.type,
-        severity: finding.severity,
-        file: finding.file,
-        line: finding.line,
-        source: finding.source,
-        sink: finding.sink,
-        route: finding.route || null,
-        evidence: finding.evidence || null,
-        title: finding.title || null,
-      })
-    );
-
-    const graph = graphResult.graph || buildGraphFromFindings(findings);
-
-    res.status(201).json({
-      id: scan.id,
-      projectId: project.id,
-      status: scan.status,
-      summary: scan.summary,
-      findings,
-      graph,
-      attackPaths: graphResult.attackPaths,
-      riskSummary: graphResult.riskSummary,
-      chokepoints: graphResult.chokepoints,
-      diagnostics: graphResult.diagnostics,
-    });
-  } catch (error) {
-    res.status(500).json({
-      error: 'Scan failed',
-      message: error.message,
-    });
+    return sendError(res, 404, 'PROJECT_NOT_FOUND', 'Project not found.');
   }
+
+  const scan = createScan({ projectId: project.id });
+  executeScan(scan.id, project);
+  return res.status(202).json({ scanId: scan.id, status: 'QUEUED' });
+});
+
+router.get('/scans', (req, res) => {
+  res.json({ scans: listScans() });
 });
 
 router.get('/scans/:id', (req, res) => {
   const scan = getScanById(req.params.id);
-
-  if (!scan) {
-    return res.status(404).json({ error: 'Scan not found' });
-  }
-
-  return res.json(scan);
+  if (!scan) return sendError(res, 404, 'SCAN_NOT_FOUND', 'Scan not found.');
+  return res.json(toClientScan(scan));
 });
 
 router.get('/scans/:id/findings', (req, res) => {
-  const findings = listFindingsByScanId(req.params.id);
-
-  if (!findings.length) {
-    return res.status(404).json({ error: 'No findings found for this scan' });
+  const scan = getScanById(req.params.id);
+  if (!scan) return sendError(res, 404, 'SCAN_NOT_FOUND', 'Scan not found.');
+  if (scan.status !== 'COMPLETED') {
+    return sendError(res, 409, 'SCAN_NOT_READY', 'Findings are unavailable until the scan completes.', { status: scan.status });
   }
 
-  return res.json({ scanId: req.params.id, findings });
+  return res.json({
+    scanId: scan.id,
+    findings: scan.analyzer?.findings || [],
+  });
 });
 
 router.get('/scans/:id/graph', (req, res) => {
   const scan = getScanById(req.params.id);
-
-  if (!scan) {
-    return res.status(404).json({ error: 'Scan not found' });
+  if (!scan) return sendError(res, 404, 'SCAN_NOT_FOUND', 'Scan not found.');
+  if (scan.status !== 'COMPLETED') {
+    return sendError(res, 409, 'SCAN_NOT_READY', 'Graph data is unavailable until the scan completes.', { status: scan.status });
   }
 
-  if (scan.graph) {
-    return res.json(scan.graph);
-  }
+  return res.json(scan.graph || { schemaVersion: '2.0', nodes: [], edges: [], attackPaths: [], standaloneFindingIds: [], unresolvedFindingIds: [], riskSummary: null, chokepoints: [] });
+});
 
-  const findings = listFindingsByScanId(req.params.id);
-  if (!findings.length) {
-    return res.status(404).json({ error: 'No graph data found for this scan' });
-  }
+// Legacy compatibility endpoints
+router.post('/upload', upload.single('project'), (req, res) => {
+  try {
+    if (!req.file) return sendError(res, 400, 'INVALID_UPLOAD', 'No project file uploaded.');
 
-  return res.json(buildGraphFromFindings(findings));
+    const projectName = req.body?.projectName || path.basename(req.file.originalname, path.extname(req.file.originalname));
+    const extracted = extractUploadedProject(req.file, projectName);
+    const project = createProject({ name: projectName, uploadPath: extracted.projectPath, source: 'legacy-upload' });
+    const scan = executeScanSynchronously(project);
+
+    return res.status(201).json({
+      projectId: project.id,
+      projectName,
+      projectPath: extracted.projectPath,
+      scanId: scan.id,
+      findings: scan.analyzer?.findings || [],
+      graph: scan.graph,
+      attackPaths: scan.graph?.attackPaths || [],
+      riskSummary: scan.graph?.riskSummary || null,
+      chokepoints: scan.graph?.chokepoints || [],
+      diagnostics: scan.analyzer?.diagnostics || [],
+    });
+  } catch (error) {
+    return sendError(res, 500, 'UPLOAD_FAILED', 'Project upload and scan failed.', error.message);
+  }
+});
+
+router.post('/scan/legacy', (req, res) => {
+  const projectName = req.body?.projectName || 'demo-project';
+  const projectPath = req.body?.projectPath;
+  if (!projectPath) return sendError(res, 400, 'PROJECT_PATH_REQUIRED', 'projectPath is required by the legacy endpoint.');
+
+  const project = createProject({ name: projectName, uploadPath: projectPath, source: 'legacy-request' });
+  const scan = createScan({ projectId: project.id });
+  const result = executeScanSynchronously(project);
+  res.status(200).json(toClientScan(result));
 });
 
 module.exports = router;
