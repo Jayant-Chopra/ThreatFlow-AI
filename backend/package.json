@@ -4,6 +4,7 @@
   "description": "ThreatFlow AI backend for project scanning, findings, and attack graph APIs",
   "main": "src/index.js",
   "scripts": {
+    "predev": "prisma migrate deploy",
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
     "test": "NODE_ENV=test node --test test/*.test.js",
