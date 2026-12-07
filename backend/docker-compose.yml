@@ -1,0 +1,19 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: threatflow
+      POSTGRES_PASSWORD: threatflow_local_dev
+      POSTGRES_DB: threatflow
+    ports:
+      - "5433:5432"
+    volumes:
+      - threatflow_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U threatflow -d threatflow"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  threatflow_postgres_data:

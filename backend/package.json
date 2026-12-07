@@ -6,12 +6,17 @@
   "scripts": {
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
-    "test": "node --test test/*.test.js",
-    "test:watch": "node --test --watch test/*.test.js",
-    "check": "npm test && npm run prisma:generate",
+    "test": "NODE_ENV=test node --test test/*.test.js",
+    "test:persistence": "node --test test/persistence.test.js",
+    "test:watch": "NODE_ENV=test node --test --watch test/*.test.js",
+    "check": "npm test && npm run prisma:validate && npm run prisma:generate",
     "prisma:generate": "prisma generate",
+    "prisma:validate": "DATABASE_URL=${DATABASE_URL:-postgresql://threatflow:local-only@localhost:5432/threatflow?schema=public} prisma validate",
     "prisma:push": "prisma db push",
-    "prisma:migrate": "prisma migrate dev --name init"
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:migrate:deploy": "prisma migrate deploy",
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down"
   },
   "keywords": [
     "threatflow",

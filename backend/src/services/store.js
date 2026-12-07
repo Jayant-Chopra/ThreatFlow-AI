@@ -1,174 +1,252 @@
-const state = {
-  projects: [],
-  scans: [],
-  findings: [],
-};
+const { PrismaClient, Prisma } = require('@prisma/client');
+const { randomUUID } = require('node:crypto');
 
+const memory = { projects: [], scans: [], findings: [] };
+let prisma = null;
 let idCounter = 0;
 
-const makeId = (prefix) => {
+const memoryId = (prefix) => {
   idCounter += 1;
   return `${prefix}_${String(idCounter).padStart(6, '0')}`;
 };
 
-function createProject({ name, uploadPath = null, source = 'upload' }) {
-  const existing = state.projects.find((project) => project.name === name && project.uploadPath === uploadPath);
-  if (existing) return existing;
+const toIso = (value) => value instanceof Date ? value.toISOString() : value;
 
-  const project = {
-    id: makeId('project'),
-    name,
-    uploadPath,
-    source,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+function normalizeProject(project) {
+  if (!project) return null;
+  return { ...project, createdAt: toIso(project.createdAt), updatedAt: toIso(project.updatedAt) };
+}
+
+function normalizeScan(scan) {
+  if (!scan) return null;
+  return {
+    ...scan,
+    createdAt: toIso(scan.createdAt),
+    updatedAt: toIso(scan.updatedAt),
+    completedAt: toIso(scan.completedAt),
   };
+}
 
-  state.projects.push(project);
+async function initializeStore(builtInProjects = []) {
+  const memoryMode = process.env.USE_IN_MEMORY_DB === 'true' || process.env.NODE_ENV === 'test';
+  if (process.env.DATABASE_URL && !memoryMode) {
+    prisma = new PrismaClient();
+    await prisma.$connect();
+  }
+  await registerBuiltInProjects(builtInProjects);
+  await failInterruptedScans();
+  return { persistence: prisma ? 'postgresql' : 'memory' };
+}
+
+async function disconnectStore() {
+  if (prisma) {
+    await prisma.$disconnect();
+    prisma = null;
+  }
+}
+
+async function createProject({ name, uploadPath = null, source = 'upload' }) {
+  if (prisma) {
+    const existing = await prisma.project.findFirst({ where: { name, uploadPath } });
+    if (existing) return normalizeProject(existing);
+    return normalizeProject(await prisma.project.create({ data: { name, uploadPath, source } }));
+  }
+
+  const existing = memory.projects.find((project) => project.name === name && project.uploadPath === uploadPath);
+  if (existing) return existing;
+  const now = new Date().toISOString();
+  const project = { id: memoryId('project'), name, uploadPath, source, createdAt: now, updatedAt: now };
+  memory.projects.push(project);
   return project;
 }
 
-function registerBuiltInProjects(projects) {
-  projects.forEach((project) => {
-    createProject({ name: project.name, uploadPath: project.uploadPath, source: 'builtin' });
-  });
+async function registerBuiltInProjects(projects) {
+  for (const project of projects) {
+    await createProject({ name: project.name, uploadPath: project.uploadPath, source: 'builtin' });
+  }
 }
 
-function getProjectById(projectId) {
-  return state.projects.find((project) => project.id === projectId) || null;
+async function getProjectById(projectId) {
+  if (prisma) return normalizeProject(await prisma.project.findUnique({ where: { id: projectId } }));
+  return memory.projects.find((project) => project.id === projectId) || null;
 }
 
-function listProjects() {
-  return state.projects.map(({ id, name, source, createdAt }) => ({ id, name, source, createdAt }));
+async function listProjects() {
+  if (prisma) {
+    const projects = await prisma.project.findMany({ orderBy: { createdAt: 'asc' } });
+    return projects.map(({ id, name, source, createdAt }) => ({ id, name, source, createdAt: toIso(createdAt) }));
+  }
+  return memory.projects.map(({ id, name, source, createdAt }) => ({ id, name, source, createdAt }));
 }
 
-function createScan({ projectId, status = 'QUEUED', summary = null }) {
+async function createScan({ projectId, status = 'QUEUED', summary = null }) {
+  if (prisma) {
+    return normalizeScan(await prisma.scan.create({ data: { projectId, status, summary } }));
+  }
   const now = new Date().toISOString();
   const scan = {
-    id: makeId('scan'),
-    projectId,
-    status,
-    summary,
-    createdAt: now,
-    completedAt: null,
-    analyzer: null,
-    graph: null,
-    attackPaths: null,
-    riskSummary: null,
-    chokepoints: null,
-    diagnostics: null,
-    error: null,
-    updatedAt: now,
+    id: memoryId('scan'), projectId, status, summary, createdAt: now, updatedAt: now,
+    completedAt: null, analyzer: null, graph: null, error: null,
   };
-
-  state.scans.push(scan);
+  memory.scans.push(scan);
   return scan;
 }
 
-function updateScan(scanId, changes) {
-  const scan = getScanById(scanId);
+async function updateScan(scanId, changes) {
+  if (prisma) {
+    const data = { ...changes };
+    for (const field of ['analyzer', 'graph', 'error']) {
+      if (Object.hasOwn(data, field) && data[field] === null) data[field] = Prisma.DbNull;
+    }
+    try {
+      return normalizeScan(await prisma.scan.update({ where: { id: scanId }, data }));
+    } catch (error) {
+      if (error.code === 'P2025') return null;
+      throw error;
+    }
+  }
+  const scan = memory.scans.find((item) => item.id === scanId);
   if (!scan) return null;
-
   Object.assign(scan, changes, { updatedAt: new Date().toISOString() });
   return scan;
 }
 
-function completeScan(scanId, { analyzer, graph, summary = null }) {
-  const now = new Date().toISOString();
-  const scan = updateScan(scanId, {
-    status: 'COMPLETED',
-    summary,
-    analyzer,
-    graph,
-    attackPaths: graph?.attackPaths || [],
-    riskSummary: graph?.riskSummary || null,
-    chokepoints: graph?.chokepoints || null,
-    diagnostics: analyzer?.diagnostics || null,
-    completedAt: now,
-    error: null,
-  });
-
-  if (!scan) return null;
-
-  state.findings = state.findings.filter((finding) => finding.scanId !== scanId);
-  (analyzer?.findings || []).forEach((finding) => {
-    state.findings.push({
-      id: finding.id,
-      scanId,
-      type: finding.type,
-      severity: finding.severity,
-      file: finding.file,
-      line: finding.line,
-      source: finding.source ?? null,
-      sink: finding.sink ?? null,
-      route: finding.route ?? null,
-      evidence: finding.evidence ?? null,
-      title: finding.title ?? null,
-      createdAt: now,
+async function completeScan(scanId, { analyzer, graph, summary = null }) {
+  const completedAt = new Date();
+  if (prisma) {
+    return prisma.$transaction(async (tx) => {
+      const scan = await tx.scan.update({
+        where: { id: scanId },
+        data: { status: 'COMPLETED', summary, analyzer, graph, completedAt, error: Prisma.DbNull },
+      });
+      await tx.finding.deleteMany({ where: { scanId } });
+      if (Array.isArray(analyzer?.findings) && analyzer.findings.length > 0) {
+        await tx.finding.createMany({
+          data: analyzer.findings.map((finding) => ({
+            id: randomUUID(),
+            scanId,
+            type: finding.type,
+            severity: finding.severity,
+            file: finding.file,
+            line: finding.line,
+            source: finding.source ?? null,
+            sink: finding.sink ?? null,
+            route: finding.route ?? null,
+            evidence: finding.evidence ?? null,
+            title: finding.title ?? null,
+          })),
+        });
+      }
+      return normalizeScan(scan);
     });
-  });
+  }
 
+  const scan = await updateScan(scanId, {
+    status: 'COMPLETED', summary, analyzer, graph, completedAt: completedAt.toISOString(), error: null,
+  });
+  if (!scan) return null;
+  memory.findings = memory.findings.filter((finding) => finding.scanId !== scanId);
+  for (const finding of analyzer?.findings || []) {
+    memory.findings.push({
+      id: finding.id || memoryId('finding'), scanId, type: finding.type, severity: finding.severity,
+      file: finding.file, line: finding.line, source: finding.source ?? null, sink: finding.sink ?? null,
+      route: finding.route ?? null, evidence: finding.evidence ?? null, title: finding.title ?? null,
+      createdAt: completedAt.toISOString(),
+    });
+  }
   return scan;
 }
 
-function failScan(scanId, error) {
+async function failScan(scanId, error) {
   return updateScan(scanId, {
     status: 'FAILED',
-    completedAt: new Date().toISOString(),
+    completedAt: new Date(),
     analyzer: null,
     graph: null,
-    attackPaths: null,
-    riskSummary: null,
-    chokepoints: null,
-    diagnostics: null,
-    error: {
-      code: 'SCAN_FAILED',
-      message: error instanceof Error ? error.message : String(error),
-    },
+    error: { code: 'SCAN_FAILED', message: error instanceof Error ? error.message : String(error) },
   });
 }
 
-function markScanRunning(scanId) {
+async function markScanRunning(scanId) {
   return updateScan(scanId, { status: 'RUNNING', error: null });
 }
 
-function createFinding({ scanId, type, severity, file, line, source, sink, route = null, evidence = null, title = null }) {
-  const finding = {
-    id: makeId('finding'),
-    scanId,
-    type,
-    severity,
-    file,
-    line,
-    source,
-    sink,
-    route,
-    evidence,
-    title,
-    createdAt: new Date().toISOString(),
-  };
+async function claimNextQueuedScan() {
+  if (prisma) {
+    return prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw`
+        SELECT "id"
+        FROM "Scan"
+        WHERE "status" = 'QUEUED'
+        ORDER BY "createdAt" ASC
+        LIMIT 1
+        FOR UPDATE SKIP LOCKED
+      `;
+      if (rows.length === 0) return null;
 
-  state.findings.push(finding);
-  return finding;
+      const scan = await tx.scan.update({
+        where: { id: rows[0].id },
+        data: { status: 'RUNNING', error: Prisma.DbNull },
+        include: { project: true },
+      });
+      return { scan: normalizeScan(scan), project: normalizeProject(scan.project) };
+    });
+  }
+
+  const scan = memory.scans.find((item) => item.status === 'QUEUED');
+  if (!scan) return null;
+  const project = memory.projects.find((item) => item.id === scan.projectId);
+  if (!project) {
+    await failScan(scan.id, new Error('Project record for queued scan was not found.'));
+    return null;
+  }
+  scan.status = 'RUNNING';
+  scan.updatedAt = new Date().toISOString();
+  return { scan, project };
 }
 
-function getScanById(scanId) {
-  return state.scans.find((scan) => scan.id === scanId) || null;
+async function failInterruptedScans() {
+  if (prisma) {
+    await prisma.scan.updateMany({
+      where: { status: 'RUNNING' },
+      data: { status: 'QUEUED', completedAt: null, error: Prisma.DbNull },
+    });
+    return;
+  }
+  for (const scan of memory.scans) {
+    if (scan.status === 'RUNNING') {
+      Object.assign(scan, { status: 'QUEUED', completedAt: null, error: null, updatedAt: new Date().toISOString() });
+    }
+  }
 }
 
-function listScans() {
-  return state.scans
-    .slice()
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+async function getScanById(scanId) {
+  if (prisma) return normalizeScan(await prisma.scan.findUnique({ where: { id: scanId } }));
+  return memory.scans.find((scan) => scan.id === scanId) || null;
+}
+
+async function listScans() {
+  if (prisma) {
+    const scans = await prisma.scan.findMany({ orderBy: { createdAt: 'desc' }, select: { id: true, status: true, createdAt: true, completedAt: true, projectId: true } });
+    return scans.map((scan) => ({ ...scan, createdAt: toIso(scan.createdAt), completedAt: toIso(scan.completedAt) }));
+  }
+  return memory.scans.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .map(({ id, status, createdAt, completedAt, projectId }) => ({ id, status, createdAt, completedAt, projectId }));
 }
 
-function listFindingsByScanId(scanId) {
-  return state.findings.filter((finding) => finding.scanId === scanId);
+async function listFindingsByScanId(scanId) {
+  if (prisma) return prisma.finding.findMany({ where: { scanId }, orderBy: { createdAt: 'asc' } });
+  return memory.findings.filter((finding) => finding.scanId === scanId);
+}
+
+function getPersistenceMode() {
+  return prisma ? 'postgresql' : 'memory';
 }
 
 module.exports = {
-  state,
+  initializeStore,
+  disconnectStore,
+  getPersistenceMode,
   createProject,
   registerBuiltInProjects,
   getProjectById,
@@ -178,7 +256,8 @@ module.exports = {
   completeScan,
   failScan,
   markScanRunning,
-  createFinding,
+  claimNextQueuedScan,
+  failInterruptedScans,
   getScanById,
   listScans,
   listFindingsByScanId,

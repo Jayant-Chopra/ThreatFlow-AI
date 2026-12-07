@@ -11,6 +11,7 @@ model Project {
   id          String   @id @default(cuid())
   name        String
   uploadPath  String?
+  source      String   @default("upload")
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   scans       Scan[]
@@ -29,6 +30,8 @@ model Scan {
   updatedAt   DateTime  @updatedAt
   project     Project   @relation(fields: [projectId], references: [id])
   findings    Finding[]
+
+  @@index([projectId, createdAt])
 }
 
 model Finding {
@@ -45,4 +48,6 @@ model Finding {
   title       String?
   createdAt   DateTime @default(now())
   scan        Scan     @relation(fields: [scanId], references: [id])
+
+  @@index([scanId, createdAt])
 }
