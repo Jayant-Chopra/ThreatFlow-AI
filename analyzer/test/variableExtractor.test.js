@@ -1,7 +1,12 @@
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 
+const { analyzeProject } = require('../analyzer');
+const { buildProgramModel } = require('../model/programModel');
+const { validateAnalyzerOutput } = require('../contracts/validateAnalyzerOutput');
 const { parseFile, parseSource } = require('../parser');
 const {
   extractVariables,
@@ -73,4 +78,69 @@ test('assigns IDs uniquely across parsed files', () => {
   assert.deepEqual(extractVariablesFromParsedFiles(parsedFiles).map((variable) => variable.id), [
     'var_001', 'var_002'
   ]);
+});
+
+test('keeps the first source line for repeated unbound writes and update-only variables', () => {
+  const parsed = parseSource('app.js', 'x = 1;\nx = 2;\nx++;\ny++;');
+  const [x, y] = extractVariables(parsed);
+  assert.deepEqual([x, y].map(({ id, name, line }) => [id, name, line]), [
+    ['var_001', 'x', 1], ['var_002', 'y', 4]
+  ]);
+  assert.deepEqual(getVariableContext(x).assignmentNodes.map((node) => node.loc.start.line), [1, 2, 3]);
+  assert.equal(getVariableContext(x).binding, null);
+});
+
+test('keeps a parameter write distinct from a shadowed binding and prefers declaration lines', () => {
+  const parsed = parseSource('app.js', [
+    'function f(x) {',
+    '  x = 1;',
+    '  { let x;',
+    '    x = 2; }',
+    '}',
+    'y = 3;',
+    'var y;',
+    'y++;'
+  ].join('\n'));
+  const [parameter, shadowed, hoisted] = extractVariables(parsed);
+  assert.deepEqual([parameter, shadowed, hoisted].map(({ id, name, line }) => [id, name, line]), [
+    ['var_001', 'x', 2], ['var_002', 'x', 3], ['var_003', 'y', 7]
+  ]);
+  assert.ok(getVariableContext(parameter).binding);
+  assert.notEqual(getVariableContext(parameter).binding, getVariableContext(shadowed).binding);
+  assert.notEqual(getVariableContext(parameter).scope, getVariableContext(shadowed).scope);
+});
+
+test('uses the first available coordinate when an earlier write has no location', () => {
+  const parsed = parseSource('app.js', 'x = 1;\nx++;');
+  parsed.ast.program.body[0].expression.left.loc = null;
+  assert.equal(extractVariables(parsed)[0].line, 2);
+});
+
+test('keeps a locationless record and lets schema validation report it', () => {
+  const parsed = parseSource('app.js', 'x = 1;');
+  parsed.ast.program.body[0].expression.left.loc = null;
+  const model = buildProgramModel([parsed], { name: 'locationless' });
+  assert.deepEqual(model.variables, [{ id: 'var_001', name: 'x', file: 'app.js', line: null }]);
+  assert.throws(() => model.toOutput([]), /variables\/0\/line must be integer/);
+});
+
+test('serializes assignment-only variables with valid lines through the full analyzer', (t) => {
+  const project = fs.mkdtempSync(path.join(os.tmpdir(), 'threatflow-variable-lines-'));
+  t.after(() => fs.rmSync(project, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(project, 'app.js'), [
+    'x = 1;',
+    'function f(x) { x = 1; }',
+    'let declared;',
+    'declared = 2;',
+    'x++;'
+  ].join('\n'));
+
+  const output = analyzeProject(project);
+  assert.equal(output.schemaVersion, '2.0');
+  assert.deepEqual(output.variables.map(({ id, name, line }) => [id, name, line]), [
+    ['var_001', 'x', 1], ['var_002', 'x', 2], ['var_003', 'declared', 3],
+    ['var_004', 'declared', 4], ['var_005', 'x', 2]
+  ]);
+  assert.deepEqual(validateAnalyzerOutput(output), { valid: true, errors: [] });
+  assert.deepEqual(analyzeProject(project), output);
 });

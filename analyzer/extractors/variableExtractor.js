@@ -45,12 +45,20 @@ function getVariableContext(variable) {
   return variableContexts.get(variable) ?? null;
 }
 
-function createVariableRecord(name, file, location, index, scope) {
+function firstSourceLine(locations) {
+  for (const location of locations) {
+    const line = (location?.loc ?? location)?.start?.line;
+    if (Number.isInteger(line) && line >= 1) return line;
+  }
+  return null;
+}
+
+function createVariableRecord(name, file, index, scope) {
   const variable = {
     id: formatVariableId(index),
     name,
     file,
-    line: location?.start.line ?? null
+    line: null
   };
   variableContexts.set(variable, {
     assignmentNodes: [],
@@ -73,7 +81,7 @@ function extractVariables(parsedFile, startIndex = 1) {
   function getOrCreateBoundVariable(binding, name, location, scope, isDeclaration) {
     let variable = variablesByBinding.get(binding);
     if (!variable) {
-      variable = createVariableRecord(name, parsedFile.file, location, startIndex + variables.length, scope);
+      variable = createVariableRecord(name, parsedFile.file, startIndex + variables.length, scope);
       variablesByBinding.set(binding, variable);
       variables.push(variable);
     }
@@ -81,9 +89,6 @@ function extractVariables(parsedFile, startIndex = 1) {
     const context = getVariableContext(variable);
     context.binding = binding;
     if (isDeclaration) {
-      if (context.declarationNodes.length === 0) {
-        variable.line = location.loc?.start.line ?? variable.line;
-      }
       context.declarationNodes.push(location);
     } else {
       context.assignmentNodes.push(location);
@@ -100,7 +105,7 @@ function extractVariables(parsedFile, startIndex = 1) {
 
     let variable = variablesByName.get(name);
     if (!variable) {
-      variable = createVariableRecord(name, parsedFile.file, location, startIndex + variables.length, scope);
+      variable = createVariableRecord(name, parsedFile.file, startIndex + variables.length, scope);
       variablesByName.set(name, variable);
       variables.push(variable);
     }
@@ -138,6 +143,11 @@ function extractVariables(parsedFile, startIndex = 1) {
     }
   });
 
+  for (const variable of variables) {
+    const { declarationNodes, assignmentNodes } = getVariableContext(variable);
+    // Prefer a declaration even when traversal encountered an assignment first.
+    variable.line = firstSourceLine(declarationNodes) ?? firstSourceLine(assignmentNodes);
+  }
   return variables;
 }
 
