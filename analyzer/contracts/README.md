@@ -1,8 +1,9 @@
 # Analyzer quickstart and integration handover
 
-The frozen analyzer baseline is `240a94f06dc49f33b0c256856f5d8905ee74e7d8`.
-The analyzer supports JavaScript static analysis. The package declares Node.js
-18 or newer. The release was verified on Node.js 24.13.0.
+The analyzer runs 20 implemented vulnerability rules on JavaScript and
+returns schema 2.0 output. The package declares Node.js 18 or newer.
+The release was verified on Node.js 24.13.0. The original frozen handover
+baseline was `240a94f06dc49f33b0c256856f5d8905ee74e7d8`.
 
 ## Quickstart
 
@@ -28,8 +29,7 @@ The runtime needs `contracts/threatflow-contracts/rule-registry.json` and
 `contracts/threatflow-contracts/schemas/analyzer.schema.json` alongside the
 analyzer directory at the repository level. The analyzer resolves these
 relative to its module. Tests also use the shared graph and AI schemas and
-fixtures. Shared contract publication is pending Phase 9.2. A fresh checkout
-alone does not currently include those files. Use the approved local pack.
+fixtures. These files are included in the repository's shared contract pack.
 
 The CLI accepts one project directory and the optional `--verbose` flag.
 Relative paths resolve from the current working directory. Exit 0 emits
@@ -38,7 +38,22 @@ validated schema 2.0 JSON on stdout, including for empty projects and
 project directories and fatal failures exit 1 with an error on stderr and
 empty stdout. Recoverable file failures appear in `diagnostics` and can
 leave valid findings from other files. `COMPLETE` means the analysis
-finished within its supported scope. Zero findings does not prove security.
+finished within its supported scope. `PARTIAL` means that diagnostics
+or unanalyzed discovered files limited coverage. Preserve any verified
+findings and diagnostics from those scans. Zero findings does not prove
+security.
+
+Variable records use the first valid declaration line when available. An
+assignment-only record uses the first available assignment or update line.
+The analyzer reads the actual source coordinate and keeps the record's
+binding and references. If all recorded sites lack a valid line, schema
+validation reports a fatal error.
+
+Interprocedural analysis expands supported local calls within fixed
+recursion, depth, and context bounds. Dynamic dispatch, opaque call results,
+and runtime configuration can leave security-sensitive values unresolved.
+See the [rule documentation](../rules/README.md) for supported patterns and
+analysis limits.
 
 ## Jayant · backend and AI evidence
 

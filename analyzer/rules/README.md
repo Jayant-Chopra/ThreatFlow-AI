@@ -4,8 +4,8 @@ The production pipeline in `analyzer.js` discovers and parses JavaScript,
 builds the Program Model, computes taint once, runs the enabled registry
 definitions with one shared context, and builds findings in registration
 order. The serializer validates schema 2.0 and semantic references before
-returning output. The only enabled production rules are `SQL_INJECTION`,
-`COMMAND_INJECTION`, and `CODE_EXECUTION`.
+returning output. The production pipeline enables all 20 implemented
+vulnerability rules. See the [rule inventory](#phase-67-controlled-verification).
 
 `defineRules(definitions)` in `ruleDefinition.js` validates an explicit
 list of CommonJS rule definitions. Each definition supplies:
