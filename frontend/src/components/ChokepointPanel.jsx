@@ -18,12 +18,35 @@ export function ChokepointPanel({ chokepoints = [], graph, analyzer, onSelectPat
   const entityById = buildEntityLookup(analyzer);
 
   return (
-    <div className="tf-card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <Target size={16} color="#0071e3" />
-        <span style={{ fontSize: '0.84rem', fontWeight: 700, color: '#1d1d1f' }}>
-          Key Fix Points ({list.length})
-        </span>
+    <div
+      className="tf-card"
+      style={{
+        padding: 15,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 10,
+        background: 'linear-gradient(135deg, rgba(0, 113, 227, 0.06) 0%, rgba(255, 255, 255, 0.9) 65%)',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+          <span
+            style={{
+              width: 24,
+              height: 24,
+              borderRadius: 7,
+              background: 'rgba(0, 113, 227, 0.12)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Target size={14} color="#0071e3" />
+          </span>
+          <span style={{ fontSize: '0.84rem', fontWeight: 700, color: '#1d1d1f' }}>
+            Key Fix Points ({list.length})
+          </span>
+        </div>
       </div>
 
       {list.map((cp) => {
@@ -35,12 +58,13 @@ export function ChokepointPanel({ chokepoints = [], graph, analyzer, onSelectPat
           <div
             key={cp.nodeId}
             style={{
-              background: '#f5f5f7',
-              borderRadius: 10,
-              padding: '9px 11px',
+              background: 'rgba(255, 255, 255, 0.78)',
+              border: '1px solid rgba(0, 0, 0, 0.06)',
+              borderRadius: 12,
+              padding: '10px 12px',
               display: 'flex',
               flexDirection: 'column',
-              gap: 6,
+              gap: 7,
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>

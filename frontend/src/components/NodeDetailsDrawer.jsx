@@ -1,38 +1,23 @@
 import React from 'react';
-import { X, Globe, Code2, LogIn, Boxes, AlertOctagon, ShieldAlert, Filter } from 'lucide-react';
+import { X, Filter } from 'lucide-react';
 import { NODE_ROLE_INFO, getPlainRuleSummary } from '../services/scanUtils';
-
-const CATEGORY_ICONS = {
-  ROUTE: Globe,
-  FUNCTION: Code2,
-  SOURCE: LogIn,
-  VARIABLE: Boxes,
-  SINK: AlertOctagon,
-  FINDING: ShieldAlert,
-};
-
-const CATEGORY_ACCENTS = {
-  ROUTE: '#af52de',
-  FUNCTION: '#6e6e73',
-  SOURCE: '#ff9500',
-  VARIABLE: '#0071e3',
-  SINK: '#ff3b30',
-  FINDING: '#ff3b30',
-};
+import { getNodeCategoryTheme } from './nodeCategoryThemes';
 
 export function NodeDetailsDrawer({ node, onClose, onSelectPath }) {
   if (!node) return null;
 
   const category = (node.category || 'FUNCTION').toUpperCase();
-  const accent = CATEGORY_ACCENTS[category] || '#6e6e73';
+  const theme = getNodeCategoryTheme(category);
+  const accent = theme.accent;
   const roleInfo = NODE_ROLE_INFO[category];
-  const Icon = CATEGORY_ICONS[category] || Code2;
+  const Icon = theme.icon;
   const pathIds = node.pathIds || [];
   const entity = node.entity;
   const plainRule = entity?.type ? getPlainRuleSummary(entity.type) : null;
 
   return (
     <div
+      className="tf-slide-in-left"
       style={{
         position: 'absolute',
         top: 64,
@@ -40,11 +25,12 @@ export function NodeDetailsDrawer({ node, onClose, onSelectPath }) {
         width: 340,
         maxHeight: 'calc(100% - 130px)',
         zIndex: 35,
-        background: 'rgba(255, 255, 255, 0.94)',
-        backdropFilter: 'blur(20px)',
+        background: 'rgba(255, 255, 255, 0.88)',
+        backdropFilter: 'blur(24px) saturate(180%)',
+        WebkitBackdropFilter: 'blur(24px) saturate(180%)',
         border: '1px solid rgba(0, 0, 0, 0.08)',
         borderRadius: 18,
-        boxShadow: '0 14px 40px rgba(0, 0, 0, 0.14)',
+        boxShadow: '0 18px 44px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
         display: 'flex',
         flexDirection: 'column',
         overflow: 'hidden',

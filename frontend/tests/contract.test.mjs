@@ -12,12 +12,12 @@ import {
   pollScanUntilTerminal,
   getAiAnalysis,
   pollAiAnalysisUntilTerminal,
-  getBackendProtocol,
-  resetApiStateForTests,
 } from '../src/services/api.js';
 import {
   enrichAttackPaths,
   buildGraphHighlights,
+  computeCleanPositions,
+  getCoverageBannerState,
 } from '../src/services/scanUtils.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -44,6 +44,19 @@ test('enrichAttackPaths & buildGraphHighlights accurately process mixed v2.0 sca
   assert.equal(highlights.nodePathIds.has('finding_002'), false);
 });
 
+test('computeCleanPositions places standalone findings in the final Finding column, not Route column 0', () => {
+  const graph = readFixture('graph-mixed.json');
+  const positions = computeCleanPositions(graph.nodes, graph.edges);
+
+  const routePos = positions.get('route_001');
+  const connectedFindingPos = positions.get('finding_001');
+  const standaloneFindingPos = positions.get('finding_002');
+
+  assert.ok(routePos.x < connectedFindingPos.x);
+  assert.equal(standaloneFindingPos.x, connectedFindingPos.x);
+  assert.notEqual(standaloneFindingPos.x, routePos.x);
+});
+
 test('enrichAttackPaths handles safe v2.0 scan with zero paths and null overallSeverity', () => {
   const scan = readFixture('scan-safe.json');
   const enriched = enrichAttackPaths(scan.graph, scan.analyzer);
@@ -54,7 +67,6 @@ test('enrichAttackPaths handles safe v2.0 scan with zero paths and null overallS
 });
 
 test('API client polls scan until terminal COMPLETED and stops polling', async () => {
-  resetApiStateForTests();
   const scanCompleted = readFixture('scan-completed.json');
   let calls = 0;
   const originalFetch = globalThis.fetch;
@@ -94,7 +106,6 @@ test('API client polls scan until terminal COMPLETED and stops polling', async (
 });
 
 test('API client parses error schema, handles AI 404, and uploads ZIP using field "file"', async () => {
-  resetApiStateForTests();
   const errorPayload = readFixture('error.json');
   const aiFailed = readFixture('ai-failed.json');
   const originalFetch = globalThis.fetch;
@@ -141,76 +152,59 @@ test('API client parses error schema, handles AI 404, and uploads ZIP using fiel
   }
 });
 
-test('adaptLegacyScanResponse transforms v1 backend payload into v2.0 scan shape', async () => {
-  resetApiStateForTests();
-  const originalFetch = globalThis.fetch;
+test('getCoverageBannerState distinguishes PARSE_ERROR, analysis limits, FAILED, and COMPLETE while preserving coverage status', () => {
+  const partialFixture = readFixture('analyzer-partial.json');
 
-  const v1ScanResponse = {
-    id: 'scan_legacy_1',
-    status: 'completed',
-    findings: [
-      {
-        id: 'finding_001',
-        type: 'SQL_INJECTION',
-        severity: 'HIGH',
-        file: 'controllers/userController.js',
-        line: 14,
-        source: 'req.query.id',
-        sink: 'db.query',
-        route: 'GET /users',
-        evidence: 'Unsanitized query string',
-      },
-    ],
-    graph: {
-      nodes: [
-        { id: 'route_001', type: 'routeNode', position: { x: 0, y: 0 }, data: { label: 'GET /users', category: 'ROUTE', file: 'routes.js', line: 10, entity: { id: 'route_001', method: 'GET', path: '/users', file: 'routes.js', line: 10 } } },
-        { id: 'source_001', type: 'sourceNode', position: { x: 100, y: 0 }, data: { label: 'req.query.id', category: 'SOURCE', file: 'controllers/userController.js', line: 12 } },
-        { id: 'sink_001', type: 'sinkNode', position: { x: 200, y: 0 }, data: { label: 'db.query', category: 'SINK', file: 'controllers/userController.js', line: 14 } },
-      ],
-      edges: [
-        { id: 'e1', source: 'route_001', target: 'source_001', data: { relationshipType: 'ROUTE_TO_FUNCTION' } },
-        { id: 'e2', source: 'source_001', target: 'sink_001', data: { relationshipType: 'DATA_FLOW' } },
-      ],
-    },
-    attackPaths: [
-      {
-        id: 'PATH-001',
-        findingId: 'finding_001',
-        riskLevel: 'HIGH',
-        nodeIds: ['route_001', 'source_001', 'sink_001'],
-      },
-    ],
-    chokepoints: { candidates: [{ nodeId: 'sink_001', pathIds: ['PATH-001'], pathsCovered: 1 }] },
+  const parseState = getCoverageBannerState({
+    coverage: partialFixture.coverage,
+    diagnostics: partialFixture.diagnostics,
+    scanStatus: 'COMPLETED',
+  });
+  assert.equal(parseState.kind, 'PARSE_ERROR');
+  assert.equal(parseState.heading, 'Some source files could not be parsed.');
+  assert.equal(parseState.coverageStatus, 'PARTIAL');
+  assert.equal(parseState.diagnostics.length, 1);
+
+  const limitsOnly = [
+    { file: 'app.js', code: 'CALL_ANALYSIS_LIMIT', message: 'Call depth reached limit' },
+    { file: 'routes.js', code: 'RULE_INCOMPLETE', message: 'Rule exploration bounded' },
+  ];
+  const limitState = getCoverageBannerState({
+    coverage: { status: 'COMPLETE', enabledRuleIds: ['SQL_INJECTION'] },
+    diagnostics: limitsOnly,
+    scanStatus: 'COMPLETED',
+  });
+  assert.equal(limitState.kind, 'LIMITATION');
+  assert.equal(limitState.heading, 'Scan completed with analysis limitations.');
+  assert.equal(limitState.coverageStatus, 'COMPLETE');
+  assert.equal(limitState.diagnostics.length, 2);
+
+  const failedState = getCoverageBannerState({
+    coverage: { status: 'PARTIAL', enabledRuleIds: [] },
+    diagnostics: limitsOnly,
+    scanStatus: 'FAILED',
+  });
+  assert.equal(failedState.kind, 'FAILED');
+  assert.equal(failedState.heading, 'Scan failed.');
+  assert.equal(failedState.coverageStatus, 'PARTIAL');
+  assert.equal(failedState.diagnostics.length, 2);
+
+  const completeState = getCoverageBannerState({
+    coverage: { status: 'COMPLETE', enabledRuleIds: ['SQL_INJECTION'] },
     diagnostics: [],
-  };
+    scanStatus: 'COMPLETED',
+  });
+  assert.equal(completeState.kind, 'COMPLETE');
+  assert.equal(completeState.heading, 'Scan completed successfully.');
+  assert.equal(completeState.coverageStatus, 'COMPLETE');
+  assert.equal(completeState.diagnostics.length, 0);
 
-  globalThis.fetch = async (url, opts) => {
-    if (url.endsWith('/api/projects')) {
-      return new Response(JSON.stringify({ error: 'Not Found' }), { status: 404 });
-    }
-    if (url.endsWith('/api/scan') && opts?.method === 'POST') {
-      const body = JSON.parse(opts.body);
-      assert.ok(body.projectPath);
-      return new Response(JSON.stringify(v1ScanResponse), { status: 201 });
-    }
-    throw new Error(`Unexpected fetch: ${url}`);
-  };
-
-  try {
-    const projects = await listProjects();
-    assert.equal(getBackendProtocol(), 'v1-legacy');
-    assert.equal(projects.length, 3);
-
-    const created = await createScan(projects[0].id);
-    const adapted = await pollScanUntilTerminal(created.scanId);
-    assert.equal(adapted.status, 'COMPLETED');
-    assert.equal(adapted.analyzer.schemaVersion, '2.0');
-    assert.equal(adapted.graph.schemaVersion, '2.0');
-    assert.equal(adapted.graph.nodes[0].type, 'route');
-    assert.equal(adapted.graph.attackPaths[0].edgeIds.length, 2);
-    assert.equal(adapted.graph.riskSummary.overallSeverity, 'HIGH');
-    assert.equal(adapted.graph.chokepoints.length, 0); // single-path node is not a shared chokepoint
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
+  const partialWithoutDiagnostics = getCoverageBannerState({
+    coverage: { status: 'PARTIAL', enabledRuleIds: ['SQL_INJECTION'] },
+    diagnostics: [],
+    scanStatus: 'COMPLETED',
+  });
+  assert.equal(partialWithoutDiagnostics.kind, 'PARTIAL');
+  assert.equal(partialWithoutDiagnostics.heading, 'Scan completed with partial coverage.');
+  assert.equal(partialWithoutDiagnostics.coverageStatus, 'PARTIAL');
 });

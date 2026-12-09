@@ -1,14 +1,7 @@
 import React from 'react';
 import { RotateCcw, ShieldCheck, AlertTriangle } from 'lucide-react';
-
-const SEVERITY_RANK = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1 };
-
-const SEV_STYLE = {
-  CRITICAL: { text: '#d70015', bg: 'rgba(255, 59, 48, 0.1)', border: '#ff3b30' },
-  HIGH: { text: '#c93400', bg: 'rgba(255, 149, 0, 0.12)', border: '#ff9500' },
-  MEDIUM: { text: '#946800', bg: 'rgba(255, 204, 0, 0.15)', border: '#ffcc00' },
-  LOW: { text: '#1b8a2e', bg: 'rgba(40, 205, 65, 0.12)', border: '#28cd41' },
-};
+import { SEVERITY_RANK, SEVERITY_STYLES } from '../services/scanUtils';
+import { SeverityBadge } from './SeverityBadge';
 
 export function AttackPathsPanel({
   attackPaths = [],
@@ -56,7 +49,7 @@ export function AttackPathsPanel({
       ) : (
         sortedPaths.map((path) => {
           const isActive = activePathId === path.id;
-          const sev = SEV_STYLE[path.severity] || SEV_STYLE.HIGH;
+          const sev = SEVERITY_STYLES[path.severity] || SEVERITY_STYLES.HIGH;
           const routeLabel = path.route
             ? `${path.route.method} ${path.route.path || ''}`
             : path.finding?.route || 'Internal path';
@@ -67,26 +60,28 @@ export function AttackPathsPanel({
               onClick={() => onSelectPath(isActive ? null : path.id)}
               className="tf-card tf-card-interactive"
               style={{
-                padding: '13px 15px',
+                padding: '13px 15px 13px 18px',
                 cursor: 'pointer',
+                position: 'relative',
+                overflow: 'hidden',
                 borderColor: isActive ? '#0071e3' : undefined,
-                boxShadow: isActive ? '0 0 0 3px rgba(0, 113, 227, 0.14)' : undefined,
+                boxShadow: isActive ? '0 0 0 3px rgba(0, 113, 227, 0.16), 0 12px 28px rgba(0, 113, 227, 0.12)' : undefined,
               }}
             >
+              <span
+                style={{
+                  position: 'absolute',
+                  top: 10,
+                  bottom: 10,
+                  left: 0,
+                  width: 3.5,
+                  borderRadius: '0 4px 4px 0',
+                  background: sev.dot,
+                }}
+              />
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <span
-                  style={{
-                    fontSize: '0.68rem',
-                    fontWeight: 700,
-                    padding: '2px 8px',
-                    borderRadius: 999,
-                    color: sev.text,
-                    background: sev.bg,
-                  }}
-                >
-                  {path.severity}
-                </span>
-                <span style={{ fontSize: '0.72rem', color: '#86868b' }}>
+                <SeverityBadge severity={path.severity} compact />
+                <span style={{ fontSize: '0.72rem', fontWeight: 600, color: isActive ? '#0071e3' : '#86868b' }}>
                   {path.nodeIds?.length || 0} steps
                 </span>
               </div>

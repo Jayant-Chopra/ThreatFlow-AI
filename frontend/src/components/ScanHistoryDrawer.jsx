@@ -33,16 +33,19 @@ export function ScanHistoryDrawer({
       onClick={onClose}
     >
       <div
+        className="tf-slide-in-right"
         onClick={(e) => e.stopPropagation()}
         style={{
           width: 380,
           maxWidth: '92vw',
           height: '100%',
-          background: '#ffffff',
+          background: 'rgba(255, 255, 255, 0.9)',
+          backdropFilter: 'blur(24px) saturate(180%)',
+          WebkitBackdropFilter: 'blur(24px) saturate(180%)',
           borderLeft: '1px solid rgba(0, 0, 0, 0.08)',
           display: 'flex',
           flexDirection: 'column',
-          boxShadow: '-12px 0 40px rgba(0, 0, 0, 0.12)',
+          boxShadow: '-16px 0 44px rgba(0, 0, 0, 0.12)',
         }}
       >
         <div

@@ -1,43 +1,4 @@
-import { adaptLegacyScanResponse } from './legacyAdapter.js';
-
 const API_BASE = import.meta.env?.VITE_API_BASE_URL || '/api';
-
-const LEGACY_BUILTIN_PROJECTS = [
-  {
-    id: 'legacy:test-project',
-    name: 'Express AST Test Suite (Vulnerable)',
-    projectName: 'test-project',
-    projectPath: '../analyzer/test-project',
-  },
-  {
-    id: 'legacy:demo-vuln-app',
-    name: 'Demo Vulnerable App (backend/demo-vuln-app)',
-    projectName: 'demo-vuln-app',
-    projectPath: 'demo-vuln-app',
-  },
-  {
-    id: 'legacy:pipeline-safe',
-    name: 'Safe Clean Pipeline (0 Vulnerabilities)',
-    projectName: 'pipeline-safe',
-    projectPath: '../analyzer/test-project/safe',
-  },
-];
-
-let backendProtocol = 'v2'; // 'v2' | 'v1-legacy'
-const legacyProjects = [...LEGACY_BUILTIN_PROJECTS];
-const legacyScanCache = new Map();
-const legacyScanList = [];
-
-export function getBackendProtocol() {
-  return backendProtocol;
-}
-
-export function resetApiStateForTests() {
-  backendProtocol = 'v2';
-  legacyProjects.splice(0, legacyProjects.length, ...LEGACY_BUILTIN_PROJECTS);
-  legacyScanCache.clear();
-  legacyScanList.splice(0, legacyScanList.length);
-}
 
 export class ApiError extends Error {
   constructor(message, { status = 0, code = 'UNKNOWN_ERROR', details = null } = {}) {
@@ -135,21 +96,6 @@ function sleep(ms, signal) {
   });
 }
 
-function recordLegacyScan(adaptedScan) {
-  legacyScanCache.set(adaptedScan.id, adaptedScan);
-  const existingIdx = legacyScanList.findIndex((s) => s.id === adaptedScan.id);
-  const entry = {
-    id: adaptedScan.id,
-    status: adaptedScan.status,
-    createdAt: adaptedScan.createdAt,
-  };
-  if (existingIdx >= 0) {
-    legacyScanList[existingIdx] = entry;
-  } else {
-    legacyScanList.unshift(entry);
-  }
-}
-
 export async function checkBackendHealth() {
   try {
     const data = await requestJson('/health', { timeoutMs: 2500 });
@@ -160,47 +106,11 @@ export async function checkBackendHealth() {
 }
 
 export async function listProjects() {
-  try {
-    const data = await requestJson('/projects', { timeoutMs: 8000 });
-    backendProtocol = 'v2';
-    return Array.isArray(data?.projects) ? data.projects : [];
-  } catch (err) {
-    if (err instanceof ApiError && err.status === 404) {
-      backendProtocol = 'v1-legacy';
-      return [...legacyProjects];
-    }
-    throw err;
-  }
+  const data = await requestJson('/projects', { timeoutMs: 8000 });
+  return Array.isArray(data?.projects) ? data.projects : [];
 }
 
 export async function uploadProject(file) {
-  if (backendProtocol === 'v1-legacy') {
-    const formData = new FormData();
-    formData.append('project', file);
-    const projectName = file?.name ? file.name.replace(/\.[^/.]+$/, '') : 'uploaded-project';
-    formData.append('projectName', projectName);
-
-    const payload = await requestJson('/upload', {
-      method: 'POST',
-      body: formData,
-      timeoutMs: 30000,
-    });
-
-    const adapted = adaptLegacyScanResponse(payload, { projectName: payload.projectName || projectName });
-    recordLegacyScan(adapted);
-
-    const projId = payload.projectId || `legacy:${Date.now()}`;
-    const projEntry = {
-      id: projId,
-      name: `${payload.projectName || projectName} (Uploaded)`,
-      projectName: payload.projectName || projectName,
-      projectPath: payload.projectPath,
-    };
-    legacyProjects.unshift(projEntry);
-
-    return { ...projEntry, _immediateScan: adapted };
-  }
-
   const formData = new FormData();
   formData.append('file', file);
   return requestJson('/projects/upload', {
@@ -211,22 +121,6 @@ export async function uploadProject(file) {
 }
 
 export async function createScan(projectId) {
-  if (backendProtocol === 'v1-legacy') {
-    const target = legacyProjects.find((p) => p.id === projectId) || LEGACY_BUILTIN_PROJECTS[0];
-    const payload = await requestJson('/scan', {
-      method: 'POST',
-      body: {
-        projectName: target.projectName,
-        projectPath: target.projectPath,
-      },
-      timeoutMs: 15000,
-    });
-
-    const adapted = adaptLegacyScanResponse(payload, { projectName: target.projectName });
-    recordLegacyScan(adapted);
-    return { scanId: adapted.id, status: 'COMPLETED', _immediateScan: adapted };
-  }
-
   return requestJson('/scan', {
     method: 'POST',
     body: { projectId },
@@ -235,78 +129,60 @@ export async function createScan(projectId) {
 }
 
 export async function listScans() {
-  if (backendProtocol === 'v1-legacy') {
-    return [...legacyScanList];
-  }
-
-  try {
-    const data = await requestJson('/scans', { timeoutMs: 8000 });
-    return Array.isArray(data?.scans) ? data.scans : [];
-  } catch (err) {
-    if (err instanceof ApiError && err.status === 404) {
-      backendProtocol = 'v1-legacy';
-      return [...legacyScanList];
-    }
-    throw err;
-  }
+  const data = await requestJson('/scans', { timeoutMs: 8000 });
+  return Array.isArray(data?.scans) ? data.scans : [];
 }
 
 export async function getScan(scanId, { signal } = {}) {
-  if (backendProtocol === 'v1-legacy' && legacyScanCache.has(scanId)) {
-    return legacyScanCache.get(scanId);
+  return requestJson(`/scans/${encodeURIComponent(scanId)}`, {
+    timeoutMs: 10000,
+    signal,
+  });
+}
+
+async function pollUntilTerminal(
+  fetcher,
+  {
+    onStatus,
+    signal,
+    initialDelayMs,
+    maxDelayMs,
+    maxAttempts,
+    timeoutMessage,
+    timeoutCode,
   }
-
-  const data = await requestJson(`/scans/${encodeURIComponent(scanId)}`, {
-    timeoutMs: 10000,
-    signal,
-  });
-
-  if (data && !data.analyzer && Array.isArray(data.findings)) {
-    return adaptLegacyScanResponse(data);
-  }
-  return data;
-}
-
-export async function getScanFindings(scanId, { signal } = {}) {
-  return requestJson(`/scans/${encodeURIComponent(scanId)}/findings`, {
-    timeoutMs: 10000,
-    signal,
-  });
-}
-
-export async function getScanGraph(scanId, { signal } = {}) {
-  return requestJson(`/scans/${encodeURIComponent(scanId)}/graph`, {
-    timeoutMs: 10000,
-    signal,
-  });
-}
-
-export async function pollScanUntilTerminal(
-  scanId,
-  { onStatus, signal, initialDelayMs = 600, maxDelayMs = 4000, maxAttempts = 45 } = {}
 ) {
-  if (backendProtocol === 'v1-legacy' && legacyScanCache.has(scanId)) {
-    const cached = legacyScanCache.get(scanId);
-    if (onStatus) onStatus(cached);
-    return cached;
-  }
-
   let delay = initialDelayMs;
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-    const scan = await getScan(scanId, { signal });
-    if (onStatus) onStatus(scan);
+    const value = await fetcher();
+    if (onStatus) onStatus(value);
 
-    if (scan.status === 'COMPLETED' || scan.status === 'FAILED') {
-      return scan;
+    if (value.status === 'COMPLETED' || value.status === 'FAILED') {
+      return value;
     }
 
     await sleep(delay, signal);
     delay = Math.min(Math.round(delay * 1.5), maxDelayMs);
   }
 
-  throw new ApiError('Scan polling timed out before reaching a terminal state.', {
+  throw new ApiError(timeoutMessage, {
     status: 408,
-    code: 'SCAN_POLL_TIMEOUT',
+    code: timeoutCode,
+  });
+}
+
+export function pollScanUntilTerminal(
+  scanId,
+  { onStatus, signal, initialDelayMs = 600, maxDelayMs = 4000, maxAttempts = 45 } = {}
+) {
+  return pollUntilTerminal(() => getScan(scanId, { signal }), {
+    onStatus,
+    signal,
+    initialDelayMs,
+    maxDelayMs,
+    maxAttempts,
+    timeoutMessage: 'Scan polling timed out before reaching a terminal state.',
+    timeoutCode: 'SCAN_POLL_TIMEOUT',
   });
 }
 
@@ -320,8 +196,8 @@ export async function triggerAiAnalysis(scanId) {
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) {
       throw new ApiError(
-        'The current backend server (v1) does not have AI endpoints enabled yet. Scan findings and visual flow map are live; AI insights will work automatically once backend v2.0 AI routes are deployed.',
-        { status: 404, code: 'AI_ENDPOINT_NOT_ON_V1_BACKEND' }
+        'AI analysis endpoints are not available on this backend instance yet. Live scan findings and Flow Map remain intact.',
+        { status: 404, code: 'AI_ENDPOINT_UNAVAILABLE' }
       );
     }
     throw err;
@@ -329,9 +205,6 @@ export async function triggerAiAnalysis(scanId) {
 }
 
 export async function getAiAnalysis(scanId, { signal } = {}) {
-  if (backendProtocol === 'v1-legacy') {
-    return null;
-  }
   try {
     return await requestJson(`/scans/${encodeURIComponent(scanId)}/ai-analysis`, {
       timeoutMs: 10000,
@@ -345,38 +218,29 @@ export async function getAiAnalysis(scanId, { signal } = {}) {
   }
 }
 
-export async function getAiReport(scanId, { signal } = {}) {
-  return requestJson(`/scans/${encodeURIComponent(scanId)}/ai-report`, {
-    timeoutMs: 10000,
-    signal,
-  });
-}
-
-export async function pollAiAnalysisUntilTerminal(
+export function pollAiAnalysisUntilTerminal(
   scanId,
   { onStatus, signal, initialDelayMs = 800, maxDelayMs = 5000, maxAttempts = 40 } = {}
 ) {
-  let delay = initialDelayMs;
-  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-    const aiOutput = await getAiAnalysis(scanId, { signal });
-    if (!aiOutput) {
-      throw new ApiError('AI analysis job was not found for this scan.', {
-        status: 404,
-        code: 'AI_NOT_REQUESTED',
-      });
-    }
-    if (onStatus) onStatus(aiOutput);
-
-    if (aiOutput.status === 'COMPLETED' || aiOutput.status === 'FAILED') {
+  return pollUntilTerminal(
+    async () => {
+      const aiOutput = await getAiAnalysis(scanId, { signal });
+      if (!aiOutput) {
+        throw new ApiError('AI analysis job was not found for this scan.', {
+          status: 404,
+          code: 'AI_NOT_REQUESTED',
+        });
+      }
       return aiOutput;
+    },
+    {
+      onStatus,
+      signal,
+      initialDelayMs,
+      maxDelayMs,
+      maxAttempts,
+      timeoutMessage: 'AI analysis polling timed out before completion.',
+      timeoutCode: 'AI_POLL_TIMEOUT',
     }
-
-    await sleep(delay, signal);
-    delay = Math.min(Math.round(delay * 1.5), maxDelayMs);
-  }
-
-  throw new ApiError('AI analysis polling timed out before completion.', {
-    status: 408,
-    code: 'AI_POLL_TIMEOUT',
-  });
+  );
 }

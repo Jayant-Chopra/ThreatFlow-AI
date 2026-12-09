@@ -1,4 +1,4 @@
-import React, { useEffect, useCallback, useState } from 'react';
+import React, { useEffect, useCallback, useMemo, useState } from 'react';
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -8,11 +8,12 @@ import {
   useNodesState,
   useEdgesState,
   useReactFlow,
+  useViewport,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { ShieldCheck, ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
+import { ShieldCheck, ZoomIn, ZoomOut, Maximize2, Crosshair, ChevronLeft, ChevronRight } from 'lucide-react';
 import { CyberNode } from './CyberNode';
-import { buildGraphHighlights } from '../services/scanUtils';
+import { buildGraphHighlights, computeCleanPositions, getCoverageBannerState } from '../services/scanUtils';
 
 const nodeTypes = {
   route: CyberNode,
@@ -54,77 +55,40 @@ function needsAutoLayout(rawNodes) {
   return xs.size <= 1;
 }
 
-function computeCleanPositions(rawNodes, rawEdges) {
-  if (!rawNodes.length) return new Map();
+function ZoomPercentButton({ onResetZoom }) {
+  const { zoom } = useViewport();
+  const zoomPercent = Math.round((zoom || 1) * 100);
 
-  const nodeIds = new Set(rawNodes.map((n) => n.id));
-  const incoming = new Map(rawNodes.map((n) => [n.id, 0]));
-  const outgoing = new Map(rawNodes.map((n) => [n.id, []]));
-
-  for (const e of rawEdges) {
-    if (nodeIds.has(e.source) && nodeIds.has(e.target)) {
-      outgoing.get(e.source).push(e.target);
-      incoming.set(e.target, (incoming.get(e.target) || 0) + 1);
-    }
-  }
-
-  const depth = new Map();
-  const queue = [];
-  for (const n of rawNodes) {
-    if ((incoming.get(n.id) || 0) === 0) {
-      depth.set(n.id, 0);
-      queue.push(n.id);
-    }
-  }
-
-  let head = 0;
-  while (head < queue.length) {
-    const curr = queue[head++];
-    const d = depth.get(curr) || 0;
-    for (const next of outgoing.get(curr) || []) {
-      const nextDepth = Math.max(depth.get(next) || 0, d + 1);
-      if (nextDepth <= rawNodes.length) {
-        depth.set(next, nextDepth);
-        queue.push(next);
-      }
-    }
-  }
-
-  for (const n of rawNodes) {
-    if (!depth.has(n.id)) depth.set(n.id, 0);
-  }
-
-  const columns = new Map();
-  for (const n of rawNodes) {
-    const col = depth.get(n.id) || 0;
-    if (!columns.has(col)) columns.set(col, []);
-    columns.get(col).push(n);
-  }
-
-  const positions = new Map();
-  const colKeys = Array.from(columns.keys()).sort((a, b) => a - b);
-  const xSpacing = 270;
-  const ySpacing = 110;
-
-  for (const col of colKeys) {
-    const items = columns.get(col);
-    const totalHeight = (items.length - 1) * ySpacing;
-    items.forEach((item, idx) => {
-      positions.set(item.id, {
-        x: col * xSpacing + 40,
-        y: idx * ySpacing - totalHeight / 2 + 220,
-      });
-    });
-  }
-
-  return positions;
+  return (
+    <button
+      type="button"
+      onClick={onResetZoom}
+      title="Reset to 100% zoom"
+      className="mono"
+      style={{
+        minWidth: 46,
+        height: 28,
+        padding: '0 8px',
+        borderRadius: 999,
+        border: 'none',
+        background: 'rgba(0, 0, 0, 0.045)',
+        color: '#1d1d1f',
+        fontSize: '0.72rem',
+        fontWeight: 700,
+        cursor: 'pointer',
+      }}
+    >
+      {zoomPercent}%
+    </button>
+  );
 }
 
 function GraphInner({ graph, analyzer, activePathId, onSelectNode }) {
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [showOnlyRisky, setShowOnlyRisky] = useState(true);
-  const { zoomIn, zoomOut, fitView } = useReactFlow();
+  const [stepCursor, setStepCursor] = useState({ pathId: null, index: 0 });
+  const { zoomIn, zoomOut, zoomTo, getZoom, fitView, setCenter } = useReactFlow();
 
   const totalRawNodes = graph?.nodes?.length || 0;
   const hasAttackPaths = (graph?.attackPaths?.length || 0) > 0;
@@ -229,9 +193,10 @@ function GraphInner({ graph, analyzer, activePathId, onSelectNode }) {
         },
         style: {
           stroke: strokeColor,
-          strokeWidth: isOnActivePath ? 2.4 : isOnAnyPath ? 1.8 : 1.4,
+          strokeWidth: isOnActivePath ? 2.6 : isOnAnyPath ? 1.85 : 1.4,
           strokeDasharray: isStructural && !isOnActivePath ? '5 4' : undefined,
-          opacity: isDimmed ? 0.18 : 1,
+          opacity: isDimmed ? 0.16 : 1,
+          filter: isOnActivePath ? 'drop-shadow(0 0 6px rgba(255, 59, 48, 0.34))' : undefined,
         },
       };
     });
@@ -243,11 +208,11 @@ function GraphInner({ graph, analyzer, activePathId, onSelectNode }) {
       if (activePathId) {
         const activeNodes = computedNodes.filter((n) => n.data.pathIds.includes(activePathId));
         if (activeNodes.length > 0) {
-          fitView({ nodes: activeNodes, padding: 0.25, duration: 300, maxZoom: 1.35 });
+          fitView({ nodes: activeNodes, padding: 0.28, duration: 600, maxZoom: 1.32 });
           return;
         }
       }
-      fitView({ padding: 0.2, duration: 250, maxZoom: 1.25 });
+      fitView({ padding: 0.22, duration: 520, maxZoom: 1.25 });
     }, 80);
 
     return () => clearTimeout(timer);
@@ -255,14 +220,67 @@ function GraphInner({ graph, analyzer, activePathId, onSelectNode }) {
 
   const handleNodeClick = useCallback(
     (_, node) => {
+      if (node?.position) {
+        setCenter(node.position.x + 40, node.position.y + 42, {
+          zoom: Math.max(getZoom() || 1, 1.08),
+          duration: 520,
+        });
+      }
       if (onSelectNode) {
         onSelectNode(node.data);
       }
     },
-    [onSelectNode]
+    [onSelectNode, setCenter, getZoom]
   );
 
+  const activePathNodes = useMemo(() => {
+    if (!activePathId) return [];
+    const activePath = (graph?.attackPaths || []).find((p) => p.id === activePathId);
+    if (!activePath?.nodeIds?.length) return [];
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    return activePath.nodeIds.map((id) => byId.get(id)).filter(Boolean);
+  }, [activePathId, graph, nodes]);
+
+  const currentStepIdx =
+    stepCursor.pathId === activePathId && activePathNodes.length > 0
+      ? Math.min(stepCursor.index, activePathNodes.length - 1)
+      : 0;
+
+  const stepToNode = useCallback(
+    (nextIndex) => {
+      if (!activePathNodes.length) return;
+      const clamped = Math.max(0, Math.min(nextIndex, activePathNodes.length - 1));
+      const targetNode = activePathNodes[clamped];
+      setStepCursor({ pathId: activePathId, index: clamped });
+      if (targetNode?.position) {
+        setCenter(targetNode.position.x + 40, targetNode.position.y + 42, {
+          zoom: Math.max(getZoom() || 1, 1.14),
+          duration: 540,
+        });
+      }
+      if (targetNode && onSelectNode) {
+        onSelectNode(targetNode.data);
+      }
+    },
+    [activePathId, activePathNodes, getZoom, onSelectNode, setCenter]
+  );
+
+  const handleSmartFit = useCallback(() => {
+    if (activePathId) {
+      const activeNodes = nodes.filter((n) => n.data?.pathIds?.includes(activePathId));
+      if (activeNodes.length > 0) {
+        fitView({ nodes: activeNodes, padding: 0.28, duration: 580, maxZoom: 1.32 });
+        return;
+      }
+    }
+    fitView({ padding: 0.24, duration: 540, maxZoom: 1.25 });
+  }, [activePathId, fitView, nodes]);
+
   if (!graph?.nodes || graph.nodes.length === 0) {
+    const coverageInfo = getCoverageBannerState({
+      coverage: analyzer?.coverage,
+      diagnostics: analyzer?.diagnostics,
+    });
     const isPartial = analyzer?.coverage?.status === 'PARTIAL';
     return (
       <div
@@ -272,18 +290,18 @@ function GraphInner({ graph, analyzer, activePathId, onSelectNode }) {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          background: '#fbfbfd',
+          background: 'rgba(255, 255, 255, 0.26)',
           padding: 24,
         }}
       >
         <div className="tf-card" style={{ maxWidth: 440, textAlign: 'center', padding: 36 }}>
-          <ShieldCheck size={34} color={isPartial ? '#ff9500' : '#28cd41'} style={{ margin: '0 auto 12px' }} />
-          <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#1d1d1f' }}>
-            {isPartial ? 'Incomplete Scan' : 'No Flow Paths Found'}
+          <ShieldCheck size={34} color={isPartial ? '#d97706' : '#16a34a'} style={{ margin: '0 auto 12px' }} />
+          <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a' }}>
+            {isPartial ? (coverageInfo?.heading || 'Incomplete Scan') : 'No Flow Paths Found'}
           </h3>
-          <p style={{ fontSize: '0.88rem', color: '#6e6e73', marginTop: 6, lineHeight: 1.55 }}>
+          <p style={{ fontSize: '0.88rem', color: '#475569', marginTop: 6, lineHeight: 1.55 }}>
             {isPartial
-              ? 'Some files had syntax errors. Fix them and run the scan again.'
+              ? `${analyzer?.diagnostics?.length || 0} diagnostic(s) limited full code coverage.`
               : 'No risky paths were found from user input to sensitive code.'}
           </p>
         </div>
@@ -292,60 +310,100 @@ function GraphInner({ graph, analyzer, activePathId, onSelectNode }) {
   }
 
   return (
-    <div style={{ position: 'absolute', inset: 0, background: '#fbfbfd' }}>
-      {/* Top-Left Risk Filter Pill when full graph is large */}
-      {hasAttackPaths && totalRawNodes > 15 && (
+    <div style={{ position: 'absolute', inset: 0, background: 'rgba(255, 255, 255, 0.18)' }}>
+      {/* Top-Left Filter / Status Pill */}
+      <div
+        style={{
+          position: 'absolute',
+          top: 16,
+          left: 16,
+          zIndex: 25,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          flexWrap: 'wrap',
+        }}
+      >
+        {hasAttackPaths && totalRawNodes > 15 && (
+          <div
+            className="tf-glass-bar"
+            style={{
+              display: 'flex',
+              gap: 2,
+              padding: 3,
+              borderRadius: 999,
+              border: '1px solid rgba(0, 0, 0, 0.08)',
+              boxShadow: '0 6px 20px rgba(0, 0, 0, 0.08)',
+            }}
+          >
+            <button
+              onClick={() => setShowOnlyRisky(true)}
+              style={{
+                padding: '5px 12px',
+                borderRadius: 999,
+                border: 'none',
+                fontSize: '0.75rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+                background: showOnlyRisky ? '#0071e3' : 'transparent',
+                color: showOnlyRisky ? '#ffffff' : '#6e6e73',
+                transition: 'all 0.2s ease',
+              }}
+            >
+              Risk Paths
+            </button>
+            <button
+              onClick={() => setShowOnlyRisky(false)}
+              style={{
+                padding: '5px 12px',
+                borderRadius: 999,
+                border: 'none',
+                fontSize: '0.75rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+                background: !showOnlyRisky ? '#0071e3' : 'transparent',
+                color: !showOnlyRisky ? '#ffffff' : '#6e6e73',
+                transition: 'all 0.2s ease',
+              }}
+            >
+              All ({totalRawNodes})
+            </button>
+          </div>
+        )}
+
         <div
+          className="tf-glass-bar"
           style={{
-            position: 'absolute',
-            top: 16,
-            left: 16,
-            zIndex: 25,
-            display: 'flex',
-            gap: 2,
-            background: 'rgba(255, 255, 255, 0.92)',
-            backdropFilter: 'blur(16px)',
-            padding: 3,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 10,
+            padding: '6px 13px',
             borderRadius: 999,
             border: '1px solid rgba(0, 0, 0, 0.08)',
-            boxShadow: '0 4px 16px rgba(0, 0, 0, 0.08)',
+            boxShadow: '0 4px 14px rgba(0, 0, 0, 0.06)',
+            fontSize: '0.73rem',
+            color: '#6e6e73',
+            fontWeight: 600,
           }}
         >
-          <button
-            onClick={() => setShowOnlyRisky(true)}
-            style={{
-              padding: '5px 12px',
-              borderRadius: 999,
-              border: 'none',
-              fontSize: '0.75rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              background: showOnlyRisky ? '#0071e3' : 'transparent',
-              color: showOnlyRisky ? '#ffffff' : '#6e6e73',
-            }}
-          >
-            Risk Paths
-          </button>
-          <button
-            onClick={() => setShowOnlyRisky(false)}
-            style={{
-              padding: '5px 12px',
-              borderRadius: 999,
-              border: 'none',
-              fontSize: '0.75rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              background: !showOnlyRisky ? '#0071e3' : 'transparent',
-              color: !showOnlyRisky ? '#ffffff' : '#6e6e73',
-            }}
-          >
-            All ({totalRawNodes})
-          </button>
+          <span><strong style={{ color: '#1d1d1f' }}>{nodes.length}</strong> nodes</span>
+          <span style={{ opacity: 0.35 }}>•</span>
+          <span><strong style={{ color: '#1d1d1f' }}>{edges.length}</strong> links</span>
+          {activePathId && (
+            <>
+              <span style={{ opacity: 0.35 }}>•</span>
+              <span style={{ color: '#ff3b30', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <Crosshair size={12} />
+                Focus Mode
+              </span>
+            </>
+          )}
         </div>
-      )}
+      </div>
 
-      {/* Apple Floating Zoom Toolbar */}
+      {/* Smooth Zoom Control Bar */}
       <div
+        className="tf-glass-bar"
         style={{
           position: 'absolute',
           top: 16,
@@ -354,78 +412,128 @@ function GraphInner({ graph, analyzer, activePathId, onSelectNode }) {
           display: 'flex',
           alignItems: 'center',
           gap: 4,
-          background: 'rgba(255, 255, 255, 0.92)',
-          backdropFilter: 'blur(16px)',
-          padding: 5,
-          borderRadius: 999,
-          border: '1px solid rgba(0, 0, 0, 0.08)',
-          boxShadow: '0 6px 20px rgba(0, 0, 0, 0.08)',
+          padding: 4,
+          borderRadius: 10,
+          border: '1px solid rgba(15, 23, 42, 0.1)',
+          boxShadow: '0 8px 24px rgba(15, 23, 42, 0.09)',
         }}
       >
         <button
           type="button"
-          onClick={() => zoomIn({ duration: 200 })}
-          title="Zoom In"
-          style={{
-            width: 32,
-            height: 32,
-            borderRadius: '50%',
-            border: 'none',
-            background: 'transparent',
-            color: '#1d1d1f',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
+          className="tf-zoom-btn"
+          onClick={() => zoomOut({ duration: 420 })}
+          title="Smooth Zoom Out"
         >
-          <ZoomIn size={16} />
+          <ZoomOut size={15} />
         </button>
+
+        <ZoomPercentButton onResetZoom={() => zoomTo(1, { duration: 480 })} />
+
         <button
           type="button"
-          onClick={() => zoomOut({ duration: 200 })}
-          title="Zoom Out"
-          style={{
-            width: 32,
-            height: 32,
-            borderRadius: '50%',
-            border: 'none',
-            background: 'transparent',
-            color: '#1d1d1f',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
+          className="tf-zoom-btn"
+          onClick={() => zoomIn({ duration: 420 })}
+          title="Smooth Zoom In"
         >
-          <ZoomOut size={16} />
+          <ZoomIn size={15} />
         </button>
+
         <button
           type="button"
-          onClick={() => fitView({ padding: 0.25, duration: 250 })}
-          title="Fit to Screen"
+          onClick={handleSmartFit}
+          title={activePathId ? 'Focus Active Path' : 'Fit All Nodes'}
           style={{
-            height: 30,
+            height: 28,
             padding: '0 10px',
-            borderRadius: 999,
+            borderRadius: 7,
             border: 'none',
-            background: 'rgba(0, 0, 0, 0.06)',
-            color: '#1d1d1f',
-            fontSize: '0.74rem',
+            background: activePathId ? 'rgba(37, 99, 235, 0.12)' : 'rgba(15, 23, 42, 0.06)',
+            color: activePathId ? '#1d4ed8' : '#0f172a',
+            fontSize: '0.73rem',
             fontWeight: 600,
             cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',
-            gap: 4,
+            gap: 5,
+            transition: 'all 0.18s ease',
           }}
         >
           <Maximize2 size={12} />
-          <span>Fit</span>
+          <span>{activePathId ? 'Focus' : 'Fit'}</span>
         </button>
       </div>
 
-      {/* Apple Frosted Color Legend */}
+      {/* Attack Chain Stepper Bar */}
+      {activePathId && activePathNodes.length > 0 && (
+        <div
+          className="tf-glass-bar tf-fade-in"
+          style={{
+            position: 'absolute',
+            top: 62,
+            right: 16,
+            zIndex: 25,
+            width: 268,
+            padding: '9px 11px',
+            borderRadius: 10,
+            border: '1px solid rgba(15, 23, 42, 0.1)',
+            boxShadow: '0 8px 24px rgba(15, 23, 42, 0.09)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 6,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.71rem' }}>
+            <span className="tf-section-label">Chain Stepper</span>
+            <span className="tabular-nums mono" style={{ fontWeight: 700, color: '#2563eb' }}>
+              {currentStepIdx + 1} / {activePathNodes.length}
+            </span>
+          </div>
+
+          <div
+            className="mono"
+            style={{
+              fontSize: '0.76rem',
+              fontWeight: 600,
+              color: '#0f172a',
+              background: '#f8fafc',
+              border: '1px solid rgba(15, 23, 42, 0.07)',
+              borderRadius: 6,
+              padding: '5px 8px',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}
+            title={activePathNodes[currentStepIdx]?.data?.label}
+          >
+            {activePathNodes[currentStepIdx]?.data?.category}: {activePathNodes[currentStepIdx]?.data?.label}
+          </div>
+
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button
+              type="button"
+              className="tf-btn-ghost"
+              disabled={currentStepIdx <= 0}
+              onClick={() => stepToNode(currentStepIdx - 1)}
+              style={{ flex: 1, padding: '4px 8px', fontSize: '0.73rem' }}
+            >
+              <ChevronLeft size={13} />
+              <span>Prev Hop</span>
+            </button>
+            <button
+              type="button"
+              className="tf-btn-primary"
+              onClick={() => stepToNode(currentStepIdx + 1 >= activePathNodes.length ? 0 : currentStepIdx + 1)}
+              style={{ flex: 1, padding: '4px 8px', fontSize: '0.73rem' }}
+            >
+              <span>{currentStepIdx + 1 >= activePathNodes.length ? 'Restart' : 'Next Hop'}</span>
+              <ChevronRight size={13} />
+            </button>
+          </div>
+        </div>
+      )}
+
       <div
+        className="tf-glass-bar"
         style={{
           position: 'absolute',
           bottom: 16,
@@ -435,24 +543,22 @@ function GraphInner({ graph, analyzer, activePathId, onSelectNode }) {
           alignItems: 'center',
           gap: 14,
           flexWrap: 'wrap',
-          background: 'rgba(255, 255, 255, 0.92)',
-          backdropFilter: 'blur(16px)',
-          padding: '8px 14px',
-          borderRadius: 999,
-          border: '1px solid rgba(0, 0, 0, 0.08)',
-          boxShadow: '0 4px 16px rgba(0, 0, 0, 0.06)',
+          padding: '7px 14px',
+          borderRadius: 10,
+          border: '1px solid rgba(15, 23, 42, 0.09)',
+          boxShadow: '0 6px 20px rgba(15, 23, 42, 0.07)',
         }}
       >
         {LEGEND_ITEMS.map((item) => (
-          <div key={item.label} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.74rem', fontWeight: 500, color: '#1d1d1f' }}>
-            <span style={{ width: 8, height: 8, borderRadius: '50%', background: item.color }} />
+          <div key={item.label} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.73rem', fontWeight: 600, color: '#0f172a' }}>
+            <span style={{ width: 8, height: 8, borderRadius: '50%', background: item.color, boxShadow: `0 0 8px ${item.color}66` }} />
             <span>{item.label}</span>
           </div>
         ))}
       </div>
 
       <ReactFlow
-        style={{ width: '100%', height: '100%' }}
+        style={{ width: '100%', height: '100%', background: 'transparent' }}
         nodes={nodes}
         edges={edges}
         onNodesChange={onNodesChange}
@@ -460,16 +566,18 @@ function GraphInner({ graph, analyzer, activePathId, onSelectNode }) {
         nodeTypes={nodeTypes}
         onNodeClick={handleNodeClick}
         fitView
-        fitViewOptions={{ padding: 0.2 }}
-        minZoom={0.1}
-        maxZoom={4}
+        fitViewOptions={{ padding: 0.22, duration: 500 }}
+        minZoom={0.12}
+        maxZoom={3.5}
         zoomOnScroll
         zoomOnPinch
         zoomOnDoubleClick
         panOnDrag
       >
-        <Background color="#e5e5ea" gap={22} size={1.2} />
+        <Background color="rgba(37, 99, 235, 0.22)" gap={24} size={1.5} />
         <MiniMap
+          zoomable
+          pannable
           nodeColor={(node) => {
             const cat = node.data?.category;
             if (cat === 'FINDING' || cat === 'SINK') return '#ff3b30';
@@ -478,8 +586,12 @@ function GraphInner({ graph, analyzer, activePathId, onSelectNode }) {
             if (cat === 'VARIABLE') return '#0071e3';
             return '#8e8e93';
           }}
-          maskColor="rgba(245, 245, 247, 0.75)"
-          style={{ background: '#ffffff', border: '1px solid rgba(0, 0, 0, 0.08)' }}
+          maskColor="rgba(238, 242, 252, 0.7)"
+          style={{
+            background: 'rgba(255, 255, 255, 0.88)',
+            backdropFilter: 'blur(16px)',
+            border: '1px solid rgba(0, 0, 0, 0.08)',
+          }}
         />
       </ReactFlow>
     </div>

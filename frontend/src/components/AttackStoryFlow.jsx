@@ -3,18 +3,55 @@ import {
   ArrowRight,
   GitFork,
   ChevronDown,
-  ChevronUp,
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
 import { getPlainRuleSummary } from '../services/scanUtils';
+import { SeverityBadge } from './SeverityBadge';
 
-const SEV_STYLE = {
-  CRITICAL: { dot: '#ff3b30', text: '#d70015', bg: 'rgba(255, 59, 48, 0.1)' },
-  HIGH: { dot: '#ff9500', text: '#c93400', bg: 'rgba(255, 149, 0, 0.12)' },
-  MEDIUM: { dot: '#ffcc00', text: '#946800', bg: 'rgba(255, 204, 0, 0.15)' },
-  LOW: { dot: '#28cd41', text: '#1b8a2e', bg: 'rgba(40, 205, 65, 0.12)' },
-};
+function SimpleFindingCard({ finding, badgeLabel, isOpen, onToggle }) {
+  const plainRule = getPlainRuleSummary(finding.type);
+
+  return (
+    <div
+      className="tf-card tf-card-interactive"
+      style={{ padding: '18px 22px', cursor: 'pointer' }}
+      onClick={onToggle}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <SeverityBadge severity={finding.severity} />
+          <div>
+            <div style={{ fontSize: '0.96rem', fontWeight: 600, color: '#1d1d1f' }}>{finding.title}</div>
+            <div className="mono" style={{ fontSize: '0.76rem', color: '#86868b' }}>
+              {finding.file}:{finding.line}
+            </div>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span style={{ fontSize: '0.76rem', color: '#6e6e73', padding: '4px 10px', borderRadius: 999, background: '#f2f2f7' }}>
+            {badgeLabel}
+          </span>
+          <ChevronDown size={18} color="#86868b" className={`tf-chevron ${isOpen ? 'tf-chevron-open' : ''}`} />
+        </div>
+      </div>
+
+      {isOpen && (
+        <div className="tf-expand-in" style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid rgba(0, 0, 0, 0.07)', display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <p style={{ fontSize: '0.88rem', color: '#3a3a3c', lineHeight: 1.6 }}>
+            {plainRule || finding.evidence}
+          </p>
+          {plainRule && finding.evidence && (
+            <p className="mono" style={{ fontSize: '0.76rem', color: '#6e6e73' }}>
+              {finding.evidence}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function AttackStoryFlow({
   attackPaths = [],
@@ -41,7 +78,6 @@ export function AttackStoryFlow({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {attackPaths.map((path) => {
-        const sev = SEV_STYLE[path.severity] || SEV_STYLE.HIGH;
         const isOpen = expandedId === path.id;
         const plainRule = getPlainRuleSummary(path.vulnerabilityType);
         const insight = (aiOutput?.insights || []).find((i) => i.findingId === path.findingId);
@@ -64,22 +100,7 @@ export function AttackStoryFlow({
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 220 }}>
-                <span
-                  style={{
-                    fontSize: '0.72rem',
-                    fontWeight: 700,
-                    padding: '4px 10px',
-                    borderRadius: 999,
-                    background: sev.bg,
-                    color: sev.text,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                  }}
-                >
-                  <span style={{ width: 6, height: 6, borderRadius: '50%', background: sev.dot }} />
-                  {path.severity}
-                </span>
+                <SeverityBadge severity={path.severity} />
 
                 <div>
                   <div style={{ fontSize: '0.96rem', fontWeight: 600, color: '#1d1d1f' }}>
@@ -129,12 +150,12 @@ export function AttackStoryFlow({
                   <GitFork size={13} />
                   <span>Map</span>
                 </button>
-                {isOpen ? <ChevronUp size={18} color="#86868b" /> : <ChevronDown size={18} color="#86868b" />}
+                <ChevronDown size={18} color="#86868b" className={`tf-chevron ${isOpen ? 'tf-chevron-open' : ''}`} />
               </div>
             </div>
 
             {isOpen && (
-              <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid rgba(0, 0, 0, 0.07)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div className="tf-expand-in" style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid rgba(0, 0, 0, 0.07)', display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <p style={{ fontSize: '0.88rem', color: '#3a3a3c', lineHeight: 1.6 }}>
                   {plainRule || path.evidence}
                 </p>
@@ -163,60 +184,25 @@ export function AttackStoryFlow({
         );
       })}
 
-      {standaloneFindings.map((f) => {
-        const sev = SEV_STYLE[f.severity] || SEV_STYLE.HIGH;
-        const isOpen = expandedId === f.id;
-        const plainRule = getPlainRuleSummary(f.type);
+      {standaloneFindings.map((f) => (
+        <SimpleFindingCard
+          key={f.id}
+          finding={f}
+          badgeLabel="Direct Setting"
+          isOpen={expandedId === f.id}
+          onToggle={() => setExpandedId(expandedId === f.id ? null : f.id)}
+        />
+      ))}
 
-        return (
-          <div
-            key={f.id}
-            className="tf-card tf-card-interactive"
-            style={{ padding: '18px 22px', cursor: 'pointer' }}
-            onClick={() => setExpandedId(isOpen ? null : f.id)}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <span
-                  style={{
-                    fontSize: '0.72rem',
-                    fontWeight: 700,
-                    padding: '4px 10px',
-                    borderRadius: 999,
-                    background: sev.bg,
-                    color: sev.text,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                  }}
-                >
-                  <span style={{ width: 6, height: 6, borderRadius: '50%', background: sev.dot }} />
-                  {f.severity}
-                </span>
-                <div>
-                  <div style={{ fontSize: '0.96rem', fontWeight: 600, color: '#1d1d1f' }}>{f.title}</div>
-                  <div className="mono" style={{ fontSize: '0.76rem', color: '#86868b' }}>{f.file}:{f.line}</div>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span style={{ fontSize: '0.76rem', color: '#6e6e73', padding: '4px 10px', borderRadius: 999, background: '#f2f2f7' }}>
-                  Direct Setting
-                </span>
-                {isOpen ? <ChevronUp size={18} color="#86868b" /> : <ChevronDown size={18} color="#86868b" />}
-              </div>
-            </div>
-
-            {isOpen && (
-              <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid rgba(0, 0, 0, 0.07)' }}>
-                <p style={{ fontSize: '0.88rem', color: '#3a3a3c', lineHeight: 1.6 }}>
-                  {plainRule || f.evidence}
-                </p>
-              </div>
-            )}
-          </div>
-        );
-      })}
+      {unresolvedFindings.map((f) => (
+        <SimpleFindingCard
+          key={f.id}
+          finding={f}
+          badgeLabel="Unresolved Flow"
+          isOpen={expandedId === f.id}
+          onToggle={() => setExpandedId(expandedId === f.id ? null : f.id)}
+        />
+      ))}
     </div>
   );
 }

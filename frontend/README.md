@@ -1,16 +1,18 @@
-# React + Vite
+# ThreatFlow AI Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React + Vite visual security dashboard for ThreatFlow AI (`Graph Schema 2.0` & backend REST API v2.0).
 
-Currently, two official plugins are available:
+## Scripts
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- `npm run dev` — Start Vite dev server on `http://localhost:5173` (proxies `/api` to backend `:3005`)
+- `npm run lint` — Run `oxlint`
+- `npm test` — Run contract tests (`node --test tests/contract.test.mjs`)
+- `npm run build` — Build production bundle into `dist/`
 
-## React Compiler
+## Structure
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+- `src/App.jsx` — Workspace shell & tab routing (`Summary`, `Flow Map`, `Issues`, `AI Fix`)
+- `src/hooks/` — Live workspace scan, ZIP upload, and AI polling state
+- `src/components/` — Frosted glass visual views, Bento widgets, ReactFlow graph, drawers, and shared badges
+- `src/services/` — REST v2.0 API client (`api.js`), graph/finding helpers (`scanUtils.js`), and dev demo fixtures (`devFixtures.js`)
+- `src/fixtures/contracts/` — Contract schema fixtures used by demo mode & contract tests
