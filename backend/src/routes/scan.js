@@ -2,7 +2,8 @@ const express = require('express');
 const multer = require('multer');
 const path = require('node:path');
 
-const { analyzeProject, analyzeAttackGraph } = require('../services/mockAnalyzer');
+const { analyzeProjectWithEvidence, analyzeAttackGraph } = require('../services/mockAnalyzer');
+const { buildAiInput } = require('../services/aiContracts');
 const {
   createProject,
   getProjectById,
@@ -13,10 +14,14 @@ const {
   markScanRunning,
   getScanById,
   listScans,
+  enqueueAiAnalysis,
+  getAiAnalysis,
+  setScanAiInput,
 } = require('../services/store');
 const { getUploadRoot, extractUploadedProject } = require('../services/uploadService');
 const { builtInProjects, repositoryRoot } = require('../services/projectCatalog');
 const { wakeScanWorker } = require('../services/scanWorker');
+const { wakeAiWorker } = require('../services/aiWorker');
 
 const router = express.Router();
 const upload = multer({
@@ -61,15 +66,18 @@ async function executeScanSynchronously(project) {
   const scan = await createScan({ projectId: project.id });
   await markScanRunning(scan.id);
   try {
-    const analyzerOutput = analyzeProject({ projectName: project.name, projectPath: project.uploadPath });
+    const evidenceResult = analyzeProjectWithEvidence({ projectName: project.name, projectPath: project.uploadPath });
+    const analyzerOutput = evidenceResult.output;
     if (!analyzerOutput || analyzerOutput.schemaVersion !== '2.0' || !Array.isArray(analyzerOutput.findings)) {
       throw new Error('Analyzer returned an incompatible or malformed output payload.');
     }
 
     const graph = analyzeAttackGraph(analyzerOutput);
+    const aiInput = buildAiInput(scan.id, analyzerOutput, graph, evidenceResult.evidenceByFinding);
     await completeScan(scan.id, {
       analyzer: analyzerOutput,
       graph,
+      aiInput,
       summary: `Scan completed for ${project.name}`,
     });
   } catch (error) {
@@ -208,6 +216,55 @@ router.get('/scans/:id/graph', async (req, res, next) => {
   }
 
   return res.json(scan.graph || { schemaVersion: '2.0', nodes: [], edges: [], attackPaths: [], standaloneFindingIds: [], unresolvedFindingIds: [], riskSummary: null, chokepoints: [] });
+});
+
+router.post('/scans/:id/ai-analysis', async (req, res, next) => {
+  try {
+    const scan = await getScanById(req.params.id);
+    if (!scan) return sendError(res, 404, 'SCAN_NOT_FOUND', 'Scan not found.');
+    if (scan.status !== 'COMPLETED') {
+      return sendError(res, 409, 'SCAN_NOT_READY', 'AI analysis requires a completed scan.', { status: scan.status });
+    }
+
+    let aiInput = scan.aiInput;
+    if (!aiInput) {
+      aiInput = buildAiInput(scan.id, scan.analyzer, scan.graph, {});
+      await setScanAiInput(scan.id, aiInput);
+    }
+
+    const output = await enqueueAiAnalysis(scan.id);
+    if (output.status === 'QUEUED') wakeAiWorker();
+    return res.status(output.status === 'COMPLETED' ? 200 : 202).json(output);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.get('/scans/:id/ai-analysis', async (req, res, next) => {
+  try {
+    const scan = await getScanById(req.params.id);
+    if (!scan) return sendError(res, 404, 'SCAN_NOT_FOUND', 'Scan not found.');
+    const output = await getAiAnalysis(scan.id);
+    if (!output) return sendError(res, 404, 'AI_NOT_REQUESTED', 'AI analysis has not been requested for this scan.');
+    return res.json(output);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.get('/scans/:id/ai-report', async (req, res, next) => {
+  try {
+    const scan = await getScanById(req.params.id);
+    if (!scan) return sendError(res, 404, 'SCAN_NOT_FOUND', 'Scan not found.');
+    const output = await getAiAnalysis(scan.id);
+    if (!output) return sendError(res, 404, 'AI_NOT_REQUESTED', 'AI analysis has not been requested for this scan.');
+    if (output.status !== 'COMPLETED' || !output.report) {
+      return sendError(res, 409, 'AI_NOT_READY', 'The AI report is not ready yet.', { status: output.status });
+    }
+    return res.json({ scanId: scan.id, report: output.report });
+  } catch (error) {
+    return next(error);
+  }
 });
 
 // Legacy compatibility endpoints

@@ -6,6 +6,7 @@ const scanRoutes = require('./routes/scan');
 const { initializeStore, disconnectStore } = require('./services/store');
 const { builtInProjects } = require('./services/projectCatalog');
 const { startScanWorker, stopScanWorker } = require('./services/scanWorker');
+const { startAiWorker, stopAiWorker } = require('./services/aiWorker');
 
 const app = express();
 const PORT = process.env.PORT || 3005;
@@ -38,12 +39,14 @@ app.use((err, req, res, next) => {
 async function start() {
   const { persistence } = await initializeStore(builtInProjects);
   startScanWorker();
+  startAiWorker();
   const server = app.listen(PORT, () => {
     console.log(`ThreatFlow AI backend running on http://localhost:${PORT} (${persistence} persistence)`);
   });
 
   const shutdown = () => {
     server.close(async () => {
+      await stopAiWorker();
       await stopScanWorker();
       await disconnectStore();
       process.exit(0);

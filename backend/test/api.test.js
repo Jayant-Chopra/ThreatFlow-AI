@@ -5,6 +5,7 @@ const { app } = require('../src');
 const { initializeStore, disconnectStore } = require('../src/services/store');
 const { builtInProjects } = require('../src/services/projectCatalog');
 const { startScanWorker, stopScanWorker } = require('../src/services/scanWorker');
+const { startAiWorker, stopAiWorker } = require('../src/services/aiWorker');
 
 let server;
 let baseUrl;
@@ -12,12 +13,14 @@ let baseUrl;
 test.before(async () => {
   await initializeStore(builtInProjects);
   startScanWorker({ pollIntervalMs: 20 });
+  startAiWorker({ pollIntervalMs: 20 });
   server = app.listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
   baseUrl = `http://127.0.0.1:${server.address().port}/api`;
 });
 
 test.after(async () => {
+  await stopAiWorker();
   await stopScanWorker();
   if (server) await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   await disconnectStore();
@@ -52,9 +55,28 @@ test('project list and completed scan use the analyzer and graph contracts', asy
   assert.equal(scan.graph.schemaVersion, '2.0');
   assert.ok(scan.completedAt);
 
+  const notRequested = await fetch(`${baseUrl}/scans/${scanId}/ai-analysis`);
+  assert.equal(notRequested.status, 404);
+  assert.equal((await notRequested.json()).error.code, 'AI_NOT_REQUESTED');
+
   const findingsResponse = await fetch(`${baseUrl}/scans/${scanId}/findings`);
   assert.equal(findingsResponse.status, 200);
   assert.deepEqual((await findingsResponse.json()).findings, []);
+
+  const aiRequest = await fetch(`${baseUrl}/scans/${scanId}/ai-analysis`, { method: 'POST' });
+  assert.ok(aiRequest.status === 200 || aiRequest.status === 202);
+  let aiOutput = await aiRequest.json();
+  for (let attempt = 0; attempt < 100 && (aiOutput.status === 'QUEUED' || aiOutput.status === 'RUNNING'); attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    aiOutput = await (await fetch(`${baseUrl}/scans/${scanId}/ai-analysis`)).json();
+  }
+  assert.equal(aiOutput.status, 'COMPLETED');
+  assert.deepEqual(aiOutput.insights, []);
+  assert.ok(aiOutput.report.executiveSummary);
+
+  const reportResponse = await fetch(`${baseUrl}/scans/${scanId}/ai-report`);
+  assert.equal(reportResponse.status, 200);
+  assert.equal((await reportResponse.json()).scanId, scanId);
 });
 
 test('unknown scan and unregistered filesystem paths are rejected', async () => {

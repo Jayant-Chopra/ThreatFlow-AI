@@ -24,12 +24,14 @@ model Scan {
   summary     String?
   analyzer    Json?
   graph       Json?
+  aiInput     Json?
   completedAt DateTime?
   error       Json?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   project     Project   @relation(fields: [projectId], references: [id])
   findings    Finding[]
+  aiAnalysis  AiAnalysis?
 
   @@index([projectId, createdAt])
 }
@@ -50,4 +52,17 @@ model Finding {
   scan        Scan     @relation(fields: [scanId], references: [id])
 
   @@index([scanId, createdAt])
+}
+
+model AiAnalysis {
+  id            String   @id @default(cuid())
+  scanId        String   @unique
+  status        String
+  provider      String?
+  model         String?
+  promptVersion String
+  output        Json
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  scan          Scan     @relation(fields: [scanId], references: [id])
 }

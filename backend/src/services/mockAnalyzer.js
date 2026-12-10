@@ -1,7 +1,10 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { analyzeProject: analyzeRealProject } = require('../../../analyzer/analyzer');
+const {
+  analyzeProject: analyzeRealProject,
+  analyzeProjectWithEvidence: analyzeRealProjectWithEvidence,
+} = require('../../../analyzer/analyzer');
 const { analyzeAttackGraph } = require('../../../graph-engine/src');
 
 const DEFAULT_PROJECT_PATH = path.resolve(__dirname, '../../demo-vuln-app');
@@ -27,6 +30,11 @@ function normalizeProjectInput(input) {
 function analyzeProject(input) {
   const options = normalizeProjectInput(input);
   return analyzeRealProject(options.projectPath, options.workingDirectory);
+}
+
+function analyzeProjectWithEvidence(input) {
+  const options = normalizeProjectInput(input);
+  return analyzeRealProjectWithEvidence(options.projectPath, options.workingDirectory);
 }
 
 function buildGraphFromFindings(findings) {
@@ -91,6 +99,7 @@ function buildGraphForAnalyzerOutput(analyzerOutput) {
 
 module.exports = {
   analyzeProject,
+  analyzeProjectWithEvidence,
   analyzeAttackGraph: buildGraphForAnalyzerOutput,
   buildGraphFromFindings,
 };
